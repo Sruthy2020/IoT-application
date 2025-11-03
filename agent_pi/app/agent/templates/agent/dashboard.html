@@ -1,0 +1,647 @@
+{% extends "base_agent.html" %} {% block title %}Dashboard {% endblock %} {%
+block head %}
+<style>
+  .hero {
+    display: flex;
+    justify-content: center;
+    text-align: center;
+    padding: 18px 0 14px;
+    border-bottom: 1px solid var(--border);
+    background: radial-gradient(
+      520px 160px at 50% 0%,
+      rgba(255, 255, 255, 0.04),
+      transparent 60%
+    );
+  }
+  .hero h2 {
+    margin: 0;
+    font-size: 1.65rem;
+    letter-spacing: 0.2px;
+  }
+  .hero small {
+    display: block;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+
+  .page-head {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 16px;
+    align-items: end;
+    margin: 14px 0 18px;
+  }
+  .page-head .title {
+    grid-column: 2;
+    text-align: center;
+  }
+  .page-head .controls {
+    grid-column: 3;
+    justify-self: end;
+  }
+
+  .tabs {
+    display: inline-flex;
+    gap: 8px;
+    padding: 6px;
+    border-radius: 12px;
+    background: #0c0f15;
+    border: 1px solid var(--border);
+  }
+  .tab {
+    text-decoration: none;
+    background: transparent;
+    color: #cbd5e1;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: filter 0.18s ease, transform 0.06s ease;
+  }
+  .tab:hover {
+    filter: brightness(1.08);
+  }
+  .tab:active {
+    transform: translateY(1px);
+  }
+  .tab[aria-current="page"] {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 0 0 1px var(--accent-600) inset;
+  }
+
+  .card {
+    background: linear-gradient(180deg, var(--panel), var(--panel-2));
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    box-shadow: var(--shadow);
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(
+      380px 140px at -10% -10%,
+      rgba(255, 255, 255, 0.05),
+      transparent 60%
+    );
+  }
+  .card h3 {
+    margin: 0 0 8px;
+    font-size: 1.08rem;
+    letter-spacing: 0.2px;
+  }
+  .sub {
+    color: var(--muted);
+    font-size: 0.94rem;
+    margin-top: -2px;
+  }
+
+  .tbl {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    margin-top: 8px;
+  }
+  .tbl thead th {
+    color: var(--muted);
+    font-weight: 700;
+    font-size: 0.92rem;
+    text-align: left;
+    padding: 12px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.02);
+  }
+  .tbl tbody td {
+    padding: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    vertical-align: middle;
+  }
+  .tbl tbody tr:hover td {
+    background: rgba(255, 255, 255, 0.03);
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .bd-strong {
+    background: color-mix(in oklab, var(--accent) 20%, transparent);
+    color: #ffe2e2;
+    border-color: color-mix(in oklab, var(--accent) 35%, transparent);
+  }
+  .bd-mid {
+    background: rgba(255, 255, 255, 0.06);
+    color: #e6ebf4;
+  }
+  .bd-soft {
+    background: rgba(255, 255, 255, 0.04);
+    color: #cbd5e1;
+  }
+
+  .btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    font-weight: 800;
+    background: var(--accent);
+    color: #fff;
+    padding: 10px 14px;
+    border-radius: 12px;
+    letter-spacing: 0.2px;
+    transition: transform 0.06s ease, filter 0.2s ease, border-color 0.2s ease;
+  }
+  .btn:hover {
+    filter: brightness(1.06);
+    border-color: rgba(255, 255, 255, 0.18);
+  }
+  .btn:active {
+    transform: translateY(1px);
+  }
+  .btn.secondary {
+    background: #0b0f16;
+    color: var(--text);
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+  .btn.secondary:hover {
+    filter: brightness(1.05);
+    border-color: rgba(255, 255, 255, 0.2);
+  }
+  .actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .time-slots {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .slot {
+    padding: 10px;
+    border-radius: 10px;
+    background: #0c0f15;
+    border: 1px solid var(--border);
+    text-align: center;
+    cursor: pointer;
+    font-size: 0.92rem;
+    transition: background 0.15s ease, transform 0.06s ease;
+  }
+  .slot:hover {
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .slot:active {
+    transform: translateY(1px);
+  }
+  .slot.selected {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent-600);
+    box-shadow: 0 0 0 1px var(--accent-600) inset;
+  }
+  .slot.disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  label {
+    color: var(--muted);
+    font-size: 0.93rem;
+  }
+  input {
+    width: 100%;
+    background: #0c0f15;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    outline: none;
+    box-shadow: var(--inset);
+  }
+  input:focus {
+    outline: 2px solid color-mix(in oklab, var(--accent) 40%, #fff 0%);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 640px) {
+    table[role="grid"] thead {
+      display: none;
+    }
+    table[role="grid"] tr {
+      display: block;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+    table[role="grid"] td {
+      display: grid;
+      grid-template-columns: 9ch 1fr;
+      gap: 8px;
+    }
+    table[role="grid"] td::before {
+      content: attr(data-label);
+      color: var(--muted);
+      font-weight: 700;
+    }
+  }
+  /* make NLP card use same theme as other cards */
+  .nlp-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+    margin-bottom: 18px;
+    border-radius: 14px;
+    background: linear-gradient(180deg, var(--panel), var(--panel-2));
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    color: var(--text);
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .nlp-input {
+    flex: 1;
+    border: 1px solid var(--border);
+    outline: none;
+    padding: 12px 16px;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text);
+    font-size: 16px;
+  }
+
+  .nlp-btn {
+    background: var(--accent);
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    padding: 10px 16px;
+    border-radius: 10px;
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* result / fallback cards match dashboard cards */
+  .nlp-result-card {
+    margin-top: 10px;
+    padding: 12px;
+    border-radius: 10px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .nlp-result-ok {
+    background: linear-gradient(90deg, #072, #034);
+    color: #bfffdc;
+    font-weight: 800;
+  }
+  /* clear error styling for fallback message */
+  .nlp-result-fallback {
+    background: linear-gradient(90deg, #7b1f1f, #c62828);
+    color: #fff;
+    font-weight: 800;
+    border: 1px solid rgba(255, 90, 90, 0.15);
+    box-shadow: 0 6px 18px rgba(198, 44, 44, 0.12);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+</style>
+{% endblock %} {% block content %}
+<section class="hero">
+  <div>
+    <h2>Dashboard</h2>
+    <small>Your space for bookings, fast.</small>
+  </div>
+</section>
+
+<div class="page-head">
+  <div></div>
+  <div class="title">
+    <div class="muted">Search rooms and manage your bookings</div>
+  </div>
+
+  <div class="controls">
+    {% set t = request.args.get('tab') or 'book' %}
+    <nav class="tabs" aria-label="Sections">
+      <a
+        class="tab"
+        href="{{ url_for('agent.ui_dashboard', tab='book') }}"
+        aria-current="{{ 'page' if t=='book' else 'false' }}"
+        >🔎 Book</a
+      >
+      <a
+        class="tab"
+        href="{{ url_for('agent.ui_dashboard', tab='my') }}"
+        aria-current="{{ 'page' if t=='my' else 'false' }}"
+        >📒 My bookings</a
+      >
+    </nav>
+  </div>
+</div>
+
+{% set t = request.args.get('tab') or 'book' %} {% if t == 'book' %}
+<!-- place the NLP quick-book input here, above the search form and time slots -->
+<section class="card" style="margin-bottom: 12px">
+  <div class="nlp-card" role="region" aria-label="Quick booking">
+    <input
+      id="nlp-short"
+      class="nlp-input"
+      placeholder="Quick book — e.g. 'Tomorrow 5:30pm for 1 hour'"
+    />
+    <button id="nlp-go" class="nlp-btn">Book</button>
+  </div>
+  <div id="nlp-area"></div>
+</section>
+
+<section class="card">
+  <h3>Search rooms</h3>
+  <p class="sub">Pick a date and consecutive time slots (max 4 hours).</p>
+
+  <form
+    method="post"
+    action="{{ url_for('agent.ui_search') }}"
+    id="bookingForm"
+    novalidate
+  >
+    <div
+      style="
+        display: grid;
+        gap: 12px;
+        grid-template-columns: 240px auto;
+        align-items: end;
+      "
+    >
+      <div>
+        <label for="date">Select Date</label>
+        <input
+          id="date"
+          name="date"
+          type="date"
+          required
+          min="{{ today }}"
+          value="{{ today }}"
+        />
+      </div>
+      <div><div class="time-slots" id="timeSlots"></div></div>
+    </div>
+
+    <input type="hidden" name="start_ts" id="start_ts" />
+    <input type="hidden" name="end_ts" id="end_ts" />
+
+    <div style="margin-top: 12px">
+      <button class="btn" type="submit" id="submitBtn" disabled>
+        🔎 Search
+      </button>
+    </div>
+  </form>
+</section>
+{% else %}
+<section class="card">
+  <h3>Your recent bookings</h3>
+  <p class="sub">Manage current and upcoming reservations.</p>
+
+  <table class="tbl" role="grid">
+    <thead>
+      <tr>
+        <th>Room</th>
+        <th>When</th>
+        <th>Status</th>
+        <th style="width: 280px">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for b in my_bookings %} {% set s = (b.status or '') %} {% set d =
+      b.start_ts[:10] %} {% set st = b.start_ts[11:16] %} {% set et =
+      b.end_ts[11:16] %} {% set badge = 'bd-strong' if s=='IN_USE' else
+      ('bd-mid' if s in ['BOOKED','NO_SHOW'] else 'bd-soft') %}
+      <tr>
+        <td data-label="Room"><strong>{{ b.room_code }}</strong></td>
+        <td data-label="When">{{ d }} | {{ st }}-{{ et }}</td>
+        <td data-label="Status">
+          <span class="badge {{ badge }}">{{ s or '—' }}</span>
+        </td>
+        <td data-label="Actions">
+          <div class="actions">
+            {% if s == 'BOOKED' %}
+            <form method="post" action="{{ url_for('agent.ui_use') }}">
+              <input
+                type="hidden"
+                name="booking_id"
+                value="{{ b.booking_id }}"
+              />
+              <input type="hidden" name="room_id" value="{{ b.room_id }}" />
+              <button class="btn secondary" type="submit">▶︎ Check in</button>
+            </form>
+            <form method="post" action="{{ url_for('agent.ui_cancel') }}">
+              <input
+                type="hidden"
+                name="booking_id"
+                value="{{ b.booking_id }}"
+              />
+              <input type="hidden" name="room_id" value="{{ b.room_id }}" />
+              <button class="btn secondary" type="submit">✕ Cancel</button>
+            </form>
+            {% elif s == 'IN_USE' %}
+            <form method="post" action="{{ url_for('agent.ui_return') }}">
+              <input
+                type="hidden"
+                name="booking_id"
+                value="{{ b.booking_id }}"
+              />
+              <input type="hidden" name="room_id" value="{{ b.room_id }}" />
+              <button class="btn secondary" type="submit">⏏︎ Return</button>
+            </form>
+            {% else %}
+            <form method="post" action="{{ url_for('agent.ui_cancel') }}">
+              <input
+                type="hidden"
+                name="booking_id"
+                value="{{ b.booking_id }}"
+              />
+              <input type="hidden" name="room_id" value="{{ b.room_id }}" />
+              <button class="btn secondary" type="submit">✕ Cancel</button>
+            </form>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="4" class="muted">No bookings yet.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %} {% endblock %} {% block scripts %}
+<script>
+  (function () {
+    const container = document.getElementById("timeSlots");
+    const submitBtn = document.getElementById("submitBtn");
+    const startInput = document.getElementById("start_ts");
+    const endInput = document.getElementById("end_ts");
+    const dateInput = document.getElementById("date");
+    if (!container || !dateInput) return;
+
+    function genSlots() {
+      const s = 8,
+        e = 22,
+        out = [];
+      for (let h = s; h < e; h++) {
+        out.push(
+          `${String(h).padStart(2, "0")}:00`,
+          `${String(h).padStart(2, "0")}:30`
+        );
+      }
+      return out;
+    }
+    let booked = [];
+    let selected = new Set();
+
+    function render(date) {
+      container.innerHTML = "";
+      selected.clear();
+      submitBtn.disabled = true;
+      const slots = genSlots();
+      slots.forEach((time, idx) => {
+        const start = `${date}T${time}`;
+        const next = slots[idx + 1] || "22:00";
+        const end = `${date}T${next}`;
+        const div = document.createElement("div");
+        div.className = "slot";
+        div.textContent = time;
+        div.dataset.i = String(idx);
+        div.dataset.start = start;
+        div.dataset.end = end;
+        if (booked.includes(start)) div.classList.add("disabled");
+        container.appendChild(div);
+      });
+    }
+
+    function updateHidden(all) {
+      if (selected.size === 0) {
+        startInput.value = "";
+        endInput.value = "";
+        submitBtn.disabled = true;
+        return;
+      }
+      const indices = Array.from(selected)
+        .map(Number)
+        .sort((a, b) => a - b);
+      const first = all[indices[0]],
+        last = all[indices[indices.length - 1]];
+      startInput.value = first.dataset.start;
+      endInput.value = last.dataset.end;
+      submitBtn.disabled = false;
+    }
+
+    container.addEventListener("click", (e) => {
+      const el = e.target.closest(".slot");
+      if (!el || el.classList.contains("disabled")) return;
+      const all = Array.from(container.querySelectorAll(".slot"));
+      const i = Number(el.dataset.i);
+
+      if (selected.has(i)) {
+        selected.delete(i);
+        el.classList.remove("selected");
+        updateHidden(all);
+        return;
+      }
+      if (selected.size >= 8) {
+        alert("Maximum booking duration is 4 hours.");
+        return;
+      }
+
+      if (selected.size) {
+        const arr = Array.from(selected).sort((a, b) => a - b);
+        const min = arr[0],
+          max = arr[arr.length - 1];
+        if (i === max + 1 || i === min - 1) {
+          selected.add(i);
+          el.classList.add("selected");
+        } else {
+          alert("Please select consecutive time slots only.");
+          return;
+        }
+      } else {
+        selected.add(i);
+        el.classList.add("selected");
+      }
+      updateHidden(all);
+    });
+
+    render(dateInput.value || "{{ today }}");
+    dateInput.addEventListener("change", () => {
+      render(dateInput.value);
+    });
+  })();
+
+  (function () {
+    const input = document.getElementById("nlp-short");
+    const go = document.getElementById("nlp-go");
+    const area = document.getElementById("nlp-area");
+
+    function showFallbackMessage() {
+      area.innerHTML = `
+        <div class="nlp-result-card nlp-result-fallback">
+          Uh oh — that didn't work. Please try rephrasing (e.g. "Tomorrow 5:30pm for 1 hour") or use the Search rooms section below.
+        </div>`;
+    }
+
+    async function parseAndMaybeBook(text) {
+      if (!text || !text.trim()) {
+        area.innerHTML =
+          '<div class="nlp-result-card nlp-result-fallback">Please enter a short booking request.</div>';
+        return;
+      }
+      area.innerHTML = '<div class="nlp-result-card">Booking...</div>';
+      const resp = await fetch("/ui/nlp/book", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      if (!resp.ok) {
+        showFallbackMessage();
+        return;
+      }
+      const j = await resp.json();
+
+      // On any non-ok parse/slot-fallback, show friendly guidance (no manual input)
+      if (!j.ok) {
+        showFallbackMessage();
+        return;
+      }
+
+      // booking succeeded immediately
+      area.innerHTML =
+        '<div class="nlp-result-card nlp-result-ok">Booking Confirmed! Check your My Bookings section!</div>';
+      setTimeout(() => location.reload(), 7000);
+    }
+
+    go.addEventListener("click", () => parseAndMaybeBook(input.value.trim()));
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        parseAndMaybeBook(input.value.trim());
+      }
+    });
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Register Portal{% endblock %}
+{% block heading %}Create account{% endblock %}
+{% block subheading %}Join the portal{% endblock %}
+
+{% block content %}
+<form method="post" action="{{ url_for('agent.ui_register_post') }}" novalidate>
+  <div class="fld">
+    <label for="name">Full name</label>
+    <input id="name" name="name" placeholder="Jane Doe" required>
+  </div>
+  <div class="fld">
+    <label for="email">Email</label>
+    <input id="email" name="email" placeholder="you@example.com" type="email" autocomplete="username" required>
+  </div>
+  <div class="fld">
+    <label for="uni_id">University ID</label>
+    <input id="uni_id" name="uni_id" placeholder="s3988890" required>
+  </div>
+  <div class="fld">
+    <label for="password">Password</label>
+    <input id="password" name="password" placeholder="••••••••" type="password" autocomplete="new-password" required>
+  </div>
+  <div class="actions">
+    <button class="btn" type="submit" aria-label="Create account">
+      <span class="icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5Z"/>
+          <path d="M3 21a8 8 0 0 1 16 0Z" opacity=".9"/>
+          <path d="M19 8v-2m0 0V4m0 2h2m-2 0h-2" />
+        </svg>
+      </span>
+      Create account
+    </button>
+
+    <div style="text-align:center;color:var(--muted);font-size:.95rem">
+      Already have an account?
+      <a class="link" href="{{ url_for('agent.ui_login') }}">Sign in</a>
+    </div>
+  </div>
+</form>
+{% endblock %}

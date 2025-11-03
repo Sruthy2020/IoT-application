@@ -1,0 +1,260 @@
+{% extends "base_web.html" %}
+{% block title %}Room Report - {{ room.code }}{% endblock %}
+
+{% block head %}
+<style>
+  :root{
+    --bg:#0b0f17; --panel:#0c0f15; --muted:#9aa8bf; --text:#e8eef6;
+    --border:#263041; --grid:#253043;
+    --accent:#4d0409; --accent-b:#5f0a10;
+    --chip:#121827; --chip-b:rgba(255,255,255,.12);
+    --ring:#3b82f6aa;
+  }
+
+  .page-head{
+    display:grid; grid-template-columns:1fr auto 1fr; align-items:end;
+    gap:16px; margin:8px 0 18px;
+  }
+  .page-head > :first-child{ grid-column: 2; text-align:center; }
+  .page-head .controls{
+    grid-column: 3; justify-self:end; display:flex; gap:10px; align-items:center; flex-wrap:wrap;
+  }
+
+  .box{background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:16px}
+  .kpis{display:grid; grid-template-columns:repeat(5,1fr); gap:16px; margin-bottom:14px}
+  @media(max-width:1100px){.kpis{grid-template-columns:1fr 1fr 1fr}}
+  @media(max-width:720px){.kpis{grid-template-columns:1fr 1fr}}
+
+  .k{background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:16px}
+  .name{font-size:.95rem; color:var(--muted)}
+  .val{font-size:1.6rem; font-weight:800; margin-top:6px; color:var(--text)}
+
+  .btn{
+    appearance:none; border:1px solid var(--border); border-radius:12px;
+    padding:10px 14px; font-weight:800; background:#151925; color:#fff; cursor:pointer;
+    transition: transform .05s ease, filter .15s ease, box-shadow .15s ease;
+    box-shadow: 0 0 0 0 transparent;
+  }
+  .btn:hover{filter:brightness(1.06)}
+  .btn:active{transform:translateY(1px)}
+  .btn:focus-visible{outline:none; box-shadow:0 0 0 3px var(--ring)}
+  .btn--accent{background:var(--accent); border-color:var(--accent-b)}
+  .btn[disabled]{opacity:.6; cursor:not-allowed}
+
+  .seg{
+    display:flex; flex-wrap:wrap; gap:0; background:linear-gradient(180deg,#0f1627,#0d1422);
+    border:1px solid var(--border); border-radius:14px; padding:4px; position:relative;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.02), 0 8px 20px rgba(0,0,0,.25);
+  }
+  .seg .seg-btn{
+    position:relative; background:transparent; border:0; color:var(--text);
+    padding:8px 14px; border-radius:10px; cursor:pointer; font-weight:800; letter-spacing:.2px;
+    transition: background .15s ease, transform .05s ease, color .15s ease, box-shadow .15s ease;
+  }
+  .seg .seg-btn:hover{background:#0f1524}
+  .seg .seg-btn:active{transform:translateY(1px)}
+  .seg .seg-btn:focus-visible{outline:none; box-shadow:0 0 0 3px var(--ring)}
+  .seg .seg-btn.active{
+    background:var(--accent);
+    color:#fff;
+    box-shadow: 0 0 0 1px var(--accent-b) inset, 0 4px 12px rgba(77,4,9,.35);
+  }
+  .seg .seg-btn:not(.active) + .seg-btn:not(.active)::before{
+    content:""; position:absolute; left:-1px; top:50%; width:1px; height:18px; transform:translateY(-50%);
+    background:rgba(255,255,255,.08);
+  }
+  @media (max-width: 900px){
+    .page-head{grid-template-columns:1fr; gap:12px}
+    .page-head > :first-child{grid-column:1}
+    .page-head .controls{justify-self:stretch}
+    .seg .seg-btn{padding:8px 10px}
+  }
+
+  .preview img{
+    max-width:100%; height:auto; display:block; border-radius:12px; border:1px solid var(--border)
+  }
+  .preview-actions{display:flex; gap:10px; align-items:center; margin-top:8px}
+  .muted{color:var(--muted)}
+
+  .subtle-cap{font-size:.9rem; color:var(--muted); display:flex; gap:8px; align-items:center;}
+  .dot{width:8px; height:8px; border-radius:999px; background:var(--accent); box-shadow:0 0 0 2px var(--accent-b) inset}
+</style>
+{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1 style="margin:0">Room {{ room.code }}</h1>
+      <div class="muted">{{ room.name }} | capacity {{ room.capacity }}</div>
+    </div>
+
+    <div class="controls">
+      {# metric tabs #}
+      {% set view = request.args.get('view','all') %}
+      <div class="seg" id="metricTabs" aria-label="Metric view" role="tablist">
+        {% for v,label in [('hum','Humidity'),('temp','Temperature'),('press','Pressure'),('all','All')] %}
+          <button type="button"
+                  class="seg-btn {% if view==v %}active{% endif %}"
+                  data-view="{{ v }}"
+                  role="tab"
+                  aria-selected="{{ 'true' if view==v else 'false' }}">{{ label }}</button>
+        {% endfor %}
+      </div>
+
+      {# range tabs (string compare so 5m works) #}
+      {% set hours = request.args.get('hours','24') %}
+      <div class="seg" id="rangeTabs" aria-label="Time range" role="tablist">
+        {% for h,label in [('0.0833','5m'),('12','12h'),('24','24h'),('72','3d')] %}
+          <button type="button"
+                  class="seg-btn {% if hours==h %}active{% endif %}"
+                  data-hours="{{ h }}"
+                  role="tab"
+                  aria-selected="{{ 'true' if hours==h else 'false' }}">{{ label }}</button>
+        {% endfor %}
+      </div>
+
+      <button class="btn" id="btn-refresh" type="button">Refresh</button>
+    </div>
+  </div>
+
+  <section class="kpis" id="kpis">
+    <div class="k">
+      <div class="name">Samples</div>
+      <div class="val" data-kpi="n">{{ n }}</div>
+    </div>
+    <div class="k">
+      <div class="name">Avg Temp (°C)</div>
+      <div class="val" data-kpi="ta">{{ '%.1f' % temp_avg if temp_avg is not none else '–' }}</div>
+    </div>
+    <div class="k">
+      <div class="name">Avg Humid (%)</div>
+      <div class="val" data-kpi="ha">{{ '%.0f' % hum_avg if hum_avg is not none else '–' }}</div>
+    </div>
+    <div class="k">
+      <div class="name">Avg Press (hPa)</div>
+      <div class="val" data-kpi="pa">{{ '%.0f' % press_avg if press_avg is not none else '–' }}</div>
+    </div>
+    <div class="k">
+<div class="val" data-kpi="latest">
+  {% if latest_at_iso %}
+    <span class="js-localtime" data-dt="{{ latest_at_iso }}"></span>
+  {% else %}—{% endif %}
+</div>
+
+    </div>
+  </section>
+
+  <section class="box preview">
+    <div class="subtle-cap" style="margin-bottom:10px">
+      <span class="dot"></span>
+      <span>Environment chart for <strong>{{ view|upper }}</strong> ({{ hours }}h)</span>
+    </div>
+    {% if img_url %}
+      <img id="room-chart" src="{{ img_url }}" alt="Room {{ room.code }} environment chart">
+      <div class="preview-actions">
+        <a class="btn btn--accent" id="dl-btn" href="{{ img_url }}" download>Download</a>
+      </div>
+    {% else %}
+      <div class="muted">No image yet for this range/view.</div>
+    {% endif %}
+  </section>
+
+  <script>
+  (function(){
+    function parseFlexible(v){
+    if (!v && v !== 0) return null;
+    if (/^\d+$/.test(String(v))) {
+      const n = Number(v);
+      return new Date(n > 1e12 ? n : n * 1000);
+    }
+    let s = String(v).trim();
+    if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/.test(s)) {
+      s = s.replace(' ', 'T');
+    }
+    if (!/Z$|[+-]\d{2}:\d{2}$/.test(s)) {
+      s = s + 'Z';
+    }
+    const d = new Date(s);
+    return isNaN(d) ? null : d;
+  }
+
+  function formatLocal(v){
+    const d = parseFlexible(v);
+    if (!d) return '';
+    return d.toLocaleString(undefined, {
+      year:'numeric', month:'short', day:'2-digit',
+      hour:'2-digit', minute:'2-digit'
+    });
+  }
+
+  document.querySelectorAll('.js-localtime').forEach(el=>{
+    const iso = el.getAttribute('data-dt');
+    const txt = formatLocal(iso);
+    el.textContent = txt || '—';
+    const d = parseFlexible(iso); if (d) el.title = d.toString();
+  });
+
+    const qs = new URLSearchParams(window.location.search);
+    function setQS(k,v){ if(v===undefined||v===null){ qs.delete(k) } else { qs.set(k, v) } }
+    function go(){ window.location.search = qs.toString() }
+
+    document.querySelectorAll('#metricTabs .seg-btn').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        document.querySelectorAll('#metricTabs .seg-btn').forEach(b=>b.classList.remove('active'));
+        btn.classList.add('active');
+        setQS('view', btn.dataset.view);
+        go();
+      });
+    });
+
+    document.querySelectorAll('#rangeTabs .seg-btn').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        document.querySelectorAll('#rangeTabs .seg-btn').forEach(b=>b.classList.remove('active'));
+        btn.classList.add('active');
+        setQS('hours', btn.dataset.hours);
+        go();
+      });
+    });
+
+    const refreshBtn = document.getElementById('btn-refresh');
+    if (refreshBtn){
+      refreshBtn.addEventListener('click', async ()=>{
+        const view  = qs.get('view')  || 'all';
+        const hours = qs.get('hours') || '24';
+        try{
+          const base = `{{ url_for('admin.room_report_data', code=room.code) }}?hours=${encodeURIComponent(hours)}&view=${encodeURIComponent(view)}&regen=1`;
+          const url  = base + `&_=${Date.now()}`; // cache-buster
+          const res = await fetch(url, {headers:{'Accept':'application/json'}, cache:'no-store'});
+          if(!res.ok) return;
+          const data = await res.json();
+
+          const setText = (sel, v) => {
+            const el = document.querySelector(`[data-kpi="${sel}"]`);
+            if (el) el.textContent = v;
+          };
+          setText('n', data.n ?? 0);
+          setText('ta', (data.temp_avg!=null ? Number(data.temp_avg).toFixed(1) : '–'));
+          setText('ha', (data.hum_avg!=null ? Math.round(Number(data.hum_avg)).toString() : '–'));
+          setText('pa', (data.press_avg!=null ? Math.round(Number(data.press_avg)).toString() : '–'));
+
+          const latest = document.querySelector('[data-kpi="latest"]');
+          if (latest){
+            atest.textContent = data.latest_at ? formatLocal(data.latest_at) : '—';
+            const d = parseFlexible(data.latest_at); if (d) latest.title = d.toString();
+          }
+
+          if (data.img_url){
+            const img = document.getElementById('room-chart');
+            const bust = `&_=${Date.now()}`;
+            if (img){
+              img.src = data.img_url + (data.img_url.includes('?')?'&':'?') + bust;
+              const dl = document.getElementById('dl-btn'); if (dl) dl.href = img.src;
+            }
+          }
+        }catch(e){
+        }
+      });
+    }
+  })();
+  </script>
+{% endblock %}

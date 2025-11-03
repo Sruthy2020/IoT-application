@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Login Portal{% endblock %}
+{% block heading %}Sign in{% endblock %}
+{% block subheading %}Access your account{% endblock %}
+
+{% block content %}
+<form method="post" action="{{ url_for('agent.ui_login_post') }}" novalidate>
+  <div class="fld">
+    <label for="email">Email</label>
+    <input id="email" name="email" placeholder="you@example.com" type="email" autocomplete="username" required>
+  </div>
+  <div class="fld">
+    <label for="password">Password</label>
+    <input id="password" name="password" placeholder="••••••••" type="password" autocomplete="current-password" required>
+  </div>
+  <div class="actions">
+    <button class="btn" type="submit" aria-label="Sign in">
+      <span class="icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M10 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-2a1 1 0 1 1 2 0v2h8V5h-8v2a1 1 0 0 1-2 0V5a2 2 0 0 1 2-2Z"/>
+          <path d="M12.5 12H4m0 0 3-3m-3 3 3 3" />
+        </svg>
+      </span>
+      Sign in
+    </button>
+
+    <div style="text-align:center;color:var(--muted);font-size:.95rem">
+      No account?
+      <a class="link" href="{{ url_for('agent.ui_register') }}">Create one</a>
+    </div>
+  </div>
+</form>
+{% endblock %}

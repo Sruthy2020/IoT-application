@@ -1,0 +1,177 @@
+{% extends "base_web.html" %}
+{% block title %}Reports{% endblock %}
+
+{% block head %}
+<style>
+  .page-head{
+    display:grid; grid-template-columns: 1fr; justify-items:center; gap:12px; margin:8px 0 18px;
+    text-align:center;
+  }
+  .page-head .controls{ justify-self:center }
+
+  .muted{color:var(--muted)}
+  .controls{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; justify-content:center }
+  .controls form{ display:flex; gap:8px; align-items:center; justify-content:center; flex-wrap:wrap }
+  .controls select{
+    background:#0c0f15; color:inherit; border:1px solid var(--border);
+    border-radius:10px; padding:8px 10px;
+  }
+  .btn{
+    appearance:none; border:1px solid var(--border); border-radius:10px;
+    padding:10px 14px; font-weight:800; cursor:pointer; background:#4d0409; color:#fff;
+  }
+  .btn:hover{filter:brightness(1.05)}
+
+  .box{background:#0c0f15;border:1px solid var(--border);border-radius:16px;padding:16px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:14px}
+  @media(max-width:960px){.kpis{grid-template-columns:1fr 1fr}}
+  @media(max-width:640px){.kpis{grid-template-columns:1fr}}
+  .k{background:#0c0f15;border:1px solid var(--border);border-radius:16px;padding:16px;text-align:center}
+  .name{font-size:.95rem;color:var(--muted)}
+  .val{font-size:2rem;font-weight:800;margin-top:4px}
+
+  .bar{height:10px;background:#0e1118;border:1px solid var(--border);border-radius:999px;overflow:hidden}
+  .bar > div{height:100%;background:linear-gradient(90deg,#7b0f17,#e11d2e)}
+  .list{display:grid;gap:10px}
+
+  .tabs{display:inline-flex; gap:8px; background:#0c0f15; border:1px solid var(--border); border-radius:12px; padding:6px; justify-content:center}
+  .tab{background:transparent; border:none; border-radius:10px; padding:8px 12px; font-weight:700; color:#cbd5e1; cursor:pointer}
+  .tab[aria-selected="true"]{background:#4d0409; color:#fff}
+
+  .tabpanel{display:none; margin-top:12px}
+  .tabpanel.is-active{display:block}
+  .tabpanel img{
+    max-width:100%; height:auto; display:block; border-radius:10px; border:1px solid var(--border);
+    margin-inline:auto;
+  }
+  .preview-actions{display:flex; gap:10px; align-items:center; margin-top:8px; justify-content:center}
+</style>
+{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>Reports</h1>
+      <div class="muted">Booking & usage summaries</div>
+    </div>
+    <div class="controls">
+      <form method="post" action="{{ url_for('admin.reports_export') }}">
+        <label class="muted" for="days">Range</label>
+        <select id="days" name="days">
+          {% for d,label in [(7,'7 days'),(14,'14 days'),(30,'30 days'),(90,'90 days'),(180,'180 days')] %}
+          <option value="{{ d }}" {{ 'selected' if (request.args.get('days','30')|int)==d else '' }}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      <button class="btn" type="submit">Generate</button>
+      </form>
+    
+      {% if img_url %}
+        <a class="btn" href="{{ img_url }}" download>Download</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <section class="kpis">
+    <div class="k"><div class="name">Total</div><div class="val">{{ total }}</div></div>
+    <div class="k"><div class="name">Used</div><div class="val">{{ used }}</div></div>
+    <div class="k"><div class="name">Completed</div><div class="val">{{ completed or 0 }}</div></div>
+    <div class="k"><div class="name">Cancelled</div><div class="val">{{ cancelled or 0 }}</div></div>
+    <div class="k"><div class="name">No-show</div><div class="val">{{ no_show }}</div></div>
+    <div class="k"><div class="name">Booked (upcoming)</div><div class="val">{{ booked }}</div></div>
+  </section>
+
+  <section class="box">
+    <div class="name" style="margin-bottom:8px; text-align:center">Bookings by room</div>
+    <div class="list">
+      {% for code, val in by_room.items()|sort %}
+        {% set pct = (val / max_val * 100) if max_val else 0 %}
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <strong>{{ code }}</strong><span class="muted">{{ val }}</span>
+          </div>
+          <div class="bar"><div style="width:{{ '%.2f' % pct }}%"></div></div>
+        </div>
+      {% else %}
+        <div class="muted" style="text-align:center">No data.</div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <div style="margin-top:14px; text-align:center">
+    <nav class="tabs" role="tablist" aria-label="Report charts" style="margin-inline:auto">
+      <button id="tab-png"    class="tab" role="tab" aria-controls="panel-png"    aria-selected="true">Composite</button>
+      <button id="tab-byroom" class="tab" role="tab" aria-controls="panel-byroom" aria-selected="false">By Room</button>
+      <button id="tab-heat"   class="tab" role="tab" aria-controls="panel-heat"   aria-selected="false">Heatmap</button>
+      <button id="tab-trend"  class="tab" role="tab" aria-controls="panel-trend"  aria-selected="false">Trend</button>
+      <button id="tab-hod"    class="tab" role="tab" aria-controls="panel-hod"    aria-selected="false">Hour of Day</button>
+      <button id="tab-pie"    class="tab" role="tab" aria-controls="panel-pie"    aria-selected="false">Status Mix</button>
+      <button id="tab-dur"    class="tab" role="tab" aria-controls="panel-dur"    aria-selected="false">Avg Duration</button>
+    </nav>
+
+    <div id="panel-png" class="tabpanel is-active" role="tabpanel" aria-labelledby="tab-png">
+      {% if img_url %}
+        <img src="{{ img_url }}" alt="Composite usage report">
+        <div class="preview-actions">
+          <a class="btn" href="{{ img_url }}" download>Download</a>
+          <span class="muted">Saved at: {{ img_saved_at }}</span>
+        </div>
+      {% else %}
+        <div class="muted">No image yet. Click <strong>Generate</strong> above.</div>
+      {% endif %}
+    </div>
+
+    <div id="panel-byroom" class="tabpanel" role="tabpanel" aria-labelledby="tab-byroom">
+      {% if img_by_room %}<img src="{{ img_by_room }}" alt="Bookings by room">{% else %}<div class="muted">Generate to view.</div>{% endif %}
+    </div>
+    <div id="panel-heat" class="tabpanel" role="tabpanel" aria-labelledby="tab-heat">
+      {% if img_heat %}<img src="{{ img_heat }}" alt="Occupancy heatmap">{% else %}<div class="muted">Generate to view.</div>{% endif %}
+    </div>
+    <div id="panel-trend" class="tabpanel" role="tabpanel" aria-labelledby="tab-trend">
+      {% if img_trend %}<img src="{{ img_trend }}" alt="Bookings trend">{% else %}<div class="muted">Generate to view.</div>{% endif %}
+    </div>
+    <div id="panel-hod" class="tabpanel" role="tabpanel" aria-labelledby="tab-hod">
+      {% if img_hod %}<img src="{{ img_hod }}" alt="Starts by hour">{% else %}<div class="muted">Generate to view.</div>{% endif %}
+    </div>
+    <div id="panel-pie" class="tabpanel" role="tabpanel" aria-labelledby="tab-pie">
+      {% if img_pie %}<img src="{{ img_pie }}" alt="Status mix">{% else %}<div class="muted">Generate to view.</div>{% endif %}
+    </div>
+    <div id="panel-dur" class="tabpanel" role="tabpanel" aria-labelledby="tab-dur">
+      {% if img_dur %}<img src="{{ img_dur }}" alt="Avg duration">{% else %}<div class="muted">Generate to view.</div>{% endif %}
+    </div>
+  </div>
+
+<script>
+(function(){
+  const tabs   = Array.from(document.querySelectorAll('.tab[role="tab"]'));
+  const panels = Array.from(document.querySelectorAll('.tabpanel[role="tabpanel"]'));
+  const byId   = id => document.getElementById(id);
+
+  function activate(tabId){
+    tabs.forEach(t => t.setAttribute('aria-selected', String(t.id === tabId)));
+    const target = byId(tabId)?.getAttribute('aria-controls');
+    panels.forEach(p => p.classList.toggle('is-active', p && target && (p.id === target)));
+  }
+
+  tabs.forEach(tab=>{
+    tab.addEventListener('click', ()=>{
+      activate(tab.id);
+      history.replaceState(null, '', '#' + tab.id.replace('tab-',''));
+    });
+  });
+
+  const hash = (location.hash || '').slice(1).toLowerCase();
+  if (hash && byId('tab-' + hash)) {
+    activate('tab-' + hash);
+  } else if (document.querySelector('#panel-png img')) {
+    activate('tab-png');
+    history.replaceState(null, '', '#png');
+  } else {
+    const first = tabs[0];
+    if (first) {
+      activate(first.id);
+      history.replaceState(null, '', '#' + first.id.replace('tab-',''));
+    }
+  }
+})();
+</script>
+{% endblock %}

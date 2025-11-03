@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>{% block title %}Admin{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+
+  <style>
+    :root{
+      --bg:#02050c; --panel:#12151d; --panel-2:#0e1118; --text:#e8eef6; --muted:#98a2b3;
+      --link:#5aa5ff; --ring:#2447ff; --ok:#22c55e; --warn:#f59e0b; --err:#ef4444;
+      --border: rgba(255,255,255,.08);
+      --radius:14px;
+      --container: 1200px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial; color:var(--text);
+        background: radial-gradient(
+            1100px 520px at 85% 0%,
+            rgba(34, 55, 103, 0.35),
+            transparent 60%
+          ),
+          radial-gradient(
+            1000px 520px at 10% 95%,
+            rgba(18, 33, 69, 0.35),
+            transparent 60%
+          ),
+          var(--bg);
+      background-attachment: fixed,fixed,fixed;
+    }
+
+    .page{
+      min-height:100vh;
+      display:flex;
+      flex-direction:column;
+    }
+
+    .page-head{
+        display:flex;
+        justify-content:center;
+        align-items:center;
+        margin:8px 0 18px;
+    }
+     .page-head > div{
+        text-align:center;
+    }
+    .page-head h1{
+        margin:0;font-size:1.6rem
+    }
+
+    .admin-nav{
+      position:sticky; top:0; z-index:50;
+      display:flex; align-items:center; justify-content:space-between; gap:14px;
+      padding:10px 16px;
+      background: linear-gradient(180deg, rgba(18,21,29,.98), rgba(14,17,24,.98));
+      border-bottom:1px solid var(--border);
+      backdrop-filter:saturate(160%) blur(6px);
+    }
+    .admin-nav__inner{
+      width:100%; margin:0 auto;
+      display:flex; align-items:center; justify-content:space-between; gap:14px;
+    }
+    .admin-nav__brand{
+      display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:.2px;
+    }
+    .admin-nav__logo{
+      width:26px; height:26px; display:grid; place-items:center; border-radius:8px; overflow:hidden;
+      border:1px solid var(--border);
+    }
+    .admin-nav__logo img{
+      width:100%; height:100%; object-fit:cover; display:block;
+    }
+    .admin-nav__links{display:flex; gap:10px; flex-wrap:wrap}
+    .admin-nav__links a{
+      text-decoration:none; color:#d6e2ff; font-weight:600; font-size:.95rem;
+      padding:8px 10px; border-radius:10px; border:1px solid transparent;
+    }
+    .admin-nav__links a:hover{border-color:var(--border); background:#0c0f15}
+    .btn{appearance:none; cursor:pointer; font-weight:600; border-radius:10px}
+    .btn--ghost{
+      background:transparent; color:#d6e2ff; border:1px solid var(--border);
+      padding:8px 12px;
+    }
+    .btn--ghost:hover{background:#0c0f15}
+
+    main{
+      flex:1 1 auto;
+      overflow:auto;
+    }
+    .container{
+      max-width:var(--container);
+      margin:18px auto 24px;
+      padding:0 18px;
+    }
+
+    footer{
+      border-top:1px solid var(--border);
+      background: rgba(14,17,24,.9);
+    }
+    .footer-inner{
+      max-width:var(--container);
+      margin:0 auto; padding:25px 18px;
+      display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+      color:var(--muted); font-size:.9rem;
+    }
+    .footer-inner a{color:var(--link); text-decoration:none}
+    .footer-inner a:hover{text-decoration:underline}
+
+    .muted{color:var(--muted)}
+    .box{background:#0c0f15; border:1px solid var(--border); border-radius:16px; padding:16px}
+    .tiles{display:grid; gap:16px; grid-template-columns:repeat(3,1fr)}
+    .tile{
+      background:#0c0f15; border:1px solid var(--border); border-radius:16px; padding:18px;
+      text-decoration:none; color:inherit; display:block; transition:transform .08s ease, border-color .2s ease;
+    }
+    .tile:hover{transform:translateY(-1px); border-color:rgba(255,255,255,.12)}
+    .name{font-size:.92rem; color:var(--muted)}
+    .val{font-size:2.0rem; font-weight:800; margin:6px 0 2px}
+
+    @media (max-width: 960px){ .tiles{grid-template-columns:1fr 1fr} }
+    @media (max-width: 640px){ .tiles{grid-template-columns:1fr} }
+  </style>
+  {% block head %}{% endblock %}
+</head>
+
+<body>
+  <div class="page">
+    <header class="admin-nav">
+      <div class="admin-nav__inner">
+        <div class="admin-nav__brand">
+          <span class="admin-nav__logo">
+            <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="Logo"
+                 onerror="this.replaceWith(document.createTextNode('◆'))">
+          </span>
+          <strong>Admin</strong>
+        </div>
+
+        <nav class="admin-nav__links">
+          <a href="{{ url_for('admin.dashboard') }}">Dashboard</a>
+          <a href="{{ url_for('admin.users') }}">Users</a>
+          <a href="{{ url_for('admin.rooms') }}">Rooms</a>
+          <a href="{{ url_for('admin.announcements') }}">Announcements</a>
+          <a href="{{ url_for('admin.logs') }}">Logs</a>
+          <a href="{{ url_for('admin.reports') }}">Reports</a>
+          <a class="nav-link" href="{{ url_for('admin.env_guard') }}">Prediction</a>
+        </nav>
+
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="muted" style="font-size:.95rem">Hi, {{ session.get('name','Admin') }}</span>
+          <form method="post" action="{{ url_for('auth.logout') }}">
+            <button class="btn btn--ghost" type="submit">Logout</button>
+          </form>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div class="container">
+        {% with msgs = get_flashed_messages(with_categories=true) %}
+          {% if msgs %}
+            {% for cat,msg in msgs %}
+              <div class="box" style="margin-bottom:12px; border-color: {{ '#184e2a' if cat=='success' else ('#5a430e' if cat=='warning' else '#512020') }}">
+                <div style="display:flex; gap:10px; align-items:center">
+                  <strong style="opacity:.9">{{ cat|upper }}</strong>
+                  <span>{{ msg }}</span>
+                </div>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+
+    <footer>
+      <div class="footer-inner">
+        <span>&copy; {{ datetime.utcnow().year }} University Systems</span>
+        <span><a href="#">Privacy</a> · <a href="#">Terms</a></span>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,222 @@
+{% extends "base_web.html" %}
+{% block title %}Logs{% endblock %}
+
+{% block head %}
+<style>
+  .muted{color:var(--muted)}
+  .box{background:#0c0f15;border:1px solid var(--border);border-radius:16px;padding:16px}
+
+  .page-head{
+    display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:16px;margin:8px 0 18px;
+  }
+  .page-head > .title{grid-column:2;text-align:center}
+  .page-head .controls{grid-column:3;justify-self:end}
+
+  .tabs{display:inline-flex;gap:8px;background:#0c0f15;border:1px solid var(--border);border-radius:12px;padding:6px}
+  .tab{background:transparent;border:none;border-radius:10px;padding:8px 12px;font-weight:700;color:#cbd5e1;text-decoration:none}
+  .tab[aria-current="page"]{background:#4d0409;color:#fff}
+
+  table{width:100%;border-collapse:collapse}
+  thead th{padding:10px 8px;text-align:left;color:var(--muted);border-bottom:1px solid var(--border);font-weight:700}
+  tbody td{padding:10px 8px;border-top:1px solid rgba(255,255,255,.06);vertical-align:top}
+  tbody tr:hover td{background:rgba(255,255,255,.02)}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;font-size:.93em}
+
+  .pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:8px}
+  .pager a,.pager span{border:1px solid var(--border);border-radius:10px;padding:6px 10px;text-decoration:none;color:inherit}
+
+  .filters{
+  display:grid;
+  gap:8px;
+}
+
+.filters .row1{
+  display:grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap:8px;
+}
+@media (max-width:1000px){
+  .filters .row1{ grid-template-columns: 1fr 1fr; }
+}
+@media (max-width:680px){
+  .filters .row1{ grid-template-columns: 1fr; }
+}
+
+.filters .row2{
+  display:grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr auto auto auto;
+  gap:8px;
+  align-items:center;
+}
+@media (max-width:1000px){
+  .filters .row2{
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+}
+
+.filters input,
+.filters select{
+  width:100%;
+  background:#0c0f15;
+  color:inherit;
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:10px;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator{
+  filter: invert(1) brightness(2);
+  opacity: 1;
+  cursor: pointer;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+
+  .btn{appearance:none;border:1px solid var(--border);border-radius:12px;padding:10px 14px;font-weight:800;cursor:pointer;background:#151925;color:#fff}
+  .btn:hover{filter:brightness(1.05)}
+  .btn--accent{background:#4d0409;color:#fff;border-color:#5f0a10}
+  .btn--ghost{background:#151925}
+  .pill{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--border);border-radius:999px;padding:6px 10px;font-size:.85rem}
+</style>
+{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div></div>
+    <div class="title">
+      <h1 style="margin:0">Logs</h1>
+      <div class="muted">Booking & system messages</div>
+    </div>
+    <div class="controls">
+      {% set t = tab or 'bookings' %}
+      <nav class="tabs" aria-label="Sections">
+        <a class="tab" href="{{ url_for('admin.logs', tab='bookings', bpage=bookings.page, mpage=msgs.page) }}"
+           aria-current="{{ 'page' if t=='bookings' else 'false' }}">Bookings</a>
+        <a class="tab" href="{{ url_for('admin.logs', tab='messages', bpage=bookings.page, mpage=msgs.page,
+                                         q=q, channel=chan, direction=direction, src=src, dst=dst,
+                                         non_tel=non_tel, time_min=time_min, time_max=time_max) }}"
+           aria-current="{{ 'page' if t=='messages' else 'false' }}">Messages</a>
+      </nav>
+    </div>
+  </div>
+
+  {% if t == 'bookings' %}
+    <section class="box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <div class="pill">Recent bookings</div>
+        <div class="muted">Showing page {{ bookings.page }} of {{ bookings.pages or 1 }}</div>
+      </div>
+
+      <table role="grid">
+        <thead>
+          <tr><th>User</th><th>Room</th><th>From</th><th>To</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          {% for b in bookings.items %}
+            <tr>
+              <td>{{ user_names.get(b.user_id, b.user_id) }}</td>
+              <td>{{ room_codes.get(b.room_id, b.room_id) }}</td>
+              <td>{{ b.start_ts }}</td>
+              <td>{{ b.end_ts }}</td>
+              <td>{{ b.status.value }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5" class="muted">No bookings.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      {% if bookings.pages > 1 %}
+      <div class="pager">
+        {% if bookings.has_prev %}
+          <a href="{{ url_for('admin.logs', tab='bookings', bpage=bookings.prev_num, mpage=msgs.page) }}">‹ Prev</a>
+        {% else %}<span>‹ Prev</span>{% endif %}
+        <span>Page {{ bookings.page }} / {{ bookings.pages }}</span>
+        {% if bookings.has_next %}
+          <a href="{{ url_for('admin.logs', tab='bookings', bpage=bookings.next_num, mpage=msgs.page) }}">Next ›</a>
+        {% else %}<span>Next ›</span>{% endif %}
+      </div>
+      {% endif %}
+    </section>
+  {% else %}
+    <section class="box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div class="pill">Recent messages</div>
+        <div class="muted">Showing page {{ msgs.page }} of {{ msgs.pages or 1 }}</div>
+      </div>
+
+<form method="get" class="filters">
+  <input type="hidden" name="tab" value="messages">
+  <input type="hidden" name="bpage" value="{{ bookings.page }}">
+  <input type="hidden" name="mpage" value="1">
+
+  <div class="row1">
+    <input name="q" value="{{ q }}" placeholder="Search topic/src/dst">
+    <select name="channel">
+      <option value="">Any channel</option>
+      <option value="mqtt"   {{ 'selected' if chan=='mqtt' else '' }}>mqtt</option>
+      <option value="socket" {{ 'selected' if chan=='socket' else '' }}>socket</option>
+    </select>
+    <select name="direction">
+      <option value="">Any dir</option>
+      <option value="in"  {{ 'selected' if direction=='in'  else '' }}>in</option>
+      <option value="out" {{ 'selected' if direction=='out' else '' }}>out</option>
+    </select>
+  </div>
+
+  <div class="row2">
+    <input name="time_min" type="date" value="{{ time_min }}" placeholder="dd/mm/yyyy">
+    <input name="time_max" type="date" value="{{ time_max }}" placeholder="dd/mm/yyyy">
+    <input name="src"      value="{{ src }}" placeholder="Source">
+    <input name="dst"      value="{{ dst }}" placeholder="Destination">
+
+    <label style="display:flex;gap:8px;align-items:center;white-space:nowrap">
+      <input type="checkbox" name="non_tel" value="1" {{ 'checked' if non_tel=='1' else '' }}>
+      <span class="muted">Hide telemetry</span>
+    </label>
+
+    <button class="btn btn--accent" type="submit">Apply</button>
+    <a class="btn btn--ghost" href="{{ url_for('admin.logs', tab='messages', bpage=bookings.page) }}">Reset</a>
+  </div>
+</form>
+
+
+
+      <table role="grid">
+        <thead><tr><th>Time</th><th>Chan</th><th>Dir</th><th>Topic / Cmd</th><th>From → To</th></tr></thead>
+        <tbody>
+          {% for m in msgs.items %}
+            <tr>
+              <td>{{ m.ts }}</td>
+              <td>{{ m.channel }}</td>
+              <td>{{ m.direction }}</td>
+              <td class="mono">{{ m.topic_or_cmd }}</td>
+              <td>{{ m.src or '—' }} -> {{ m.dst or '—' }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5" class="muted">No messages.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      {% if msgs.pages > 1 %}
+      <div class="pager">
+        {% if msgs.has_prev %}
+          <a href="{{ url_for('admin.logs', tab='messages', mpage=msgs.prev_num, bpage=bookings.page,
+                               q=q, channel=chan, direction=direction, src=src, dst=dst,
+                               non_tel=non_tel, time_min=time_min, time_max=time_max) }}">‹ Prev</a>
+        {% else %}<span>‹ Prev</span>{% endif %}
+
+        <span>Page {{ msgs.page }} / {{ msgs.pages }}</span>
+
+        {% if msgs.has_next %}
+          <a href="{{ url_for('admin.logs', tab='messages', mpage=msgs.next_num, bpage=bookings.page,
+                               q=q, channel=chan, direction=direction, src=src, dst=dst,
+                               non_tel=non_tel, time_min=time_min, time_max=time_max) }}">Next ›</a>
+        {% else %}<span>Next ›</span>{% endif %}
+      </div>
+      {% endif %}
+    </section>
+  {% endif %}
+{% endblock %}

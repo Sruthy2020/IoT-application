@@ -1,0 +1,298 @@
+{% extends "base_web.html" %}
+{% block title %}Environment Guard{% endblock %}
+
+{% block head %}
+<style>
+  :root{
+    --ok:#16a34a; --ok-soft:#16a34a20;
+    --warn:#f59e0b; --warn-soft:#f59e0b20;
+    --fault:#ef4444; --fault-soft:#ef444420;
+  }
+
+  .box{background:#0c0f15;border:1px solid var(--border);border-radius:16px;padding:16px}
+  .muted{color:var(--muted)}
+  .btn{appearance:none;border:1px solid var(--border);border-radius:12px;padding:10px 14px;font-weight:800;background:#151925;color:#fff;cursor:pointer}
+  .btn:hover{filter:brightness(1.05)}
+  .btn--accent{background:#4d0409;border-color:#5f0a10}
+  .btn[disabled]{opacity:.6;cursor:not-allowed}
+
+  .chip{font-size:.85rem;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.14);opacity:.95}
+  .sev-OK .chip{background:var(--ok-soft); color:#bbf7d0}
+  .sev-WARN .chip{background:var(--warn-soft); color:#fde68a}
+  .sev-FAULT .chip{background:var(--fault-soft); color:#fecaca}
+
+  .sev-OK td{background:linear-gradient(180deg, #09140d, transparent)}
+  .sev-WARN td{background:linear-gradient(180deg, #1a1406, transparent)}
+  .sev-FAULT td{background:linear-gradient(180deg, #2b0a0a, transparent)}
+
+  .filter{display:flex;flex-wrap:wrap;gap:10px}
+  .filter .field{display:grid;gap:6px}
+  .filter input{
+    background:#0c0f15;color:inherit;border:1px solid var(--border);
+    border-radius:12px;padding:10px;min-width:120px
+  }
+
+  table{width:100%;border-collapse:collapse}
+  thead th{padding:10px 8px;text-align:left;color:var(--muted);border-bottom:1px solid var(--border);font-weight:700}
+  tbody td{padding:10px 8px;border-top:1px solid rgba(255,255,255,.06);vertical-align:middle}
+  tbody tr:hover td{background:rgba(255,255,255,.02)}
+
+
+  .reasons{display:flex;flex-wrap:wrap;gap:6px}
+  .tag{font-size:.8rem;line-height:1;padding:6px 9px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:#0e1320;color:#cbd5e1;white-space:nowrap}
+  .tag-warn{background:var(--warn-soft);color:#fde68a;border-color:#f59e0b40}
+  .tag-fault{background:var(--fault-soft);color:#fecaca;border-color:#ef444440}
+  .tag-ok{background:rgba(255,255,255,.06);color:#bbf7d0;border-color:#16a34a33}
+</style>
+{% endblock %}
+
+  {% macro pretty_reasons(reason) -%}
+  {% if not reason %}
+    <span class="muted">—</span>
+  {% else %}
+    {% set blocks = reason.split(' | ') %}
+    <div class="reasons" title="{{ reason }}">
+    {% for block in blocks %}
+      {% for piece in block.split('; ') %}
+        {% set cls = 'tag-ok' %}
+        {% if 'FAULT' in piece or '(FAULT' in piece or '≤-' in piece %}
+          {% set cls = 'tag-fault' %}
+        {% elif 'WARN' in piece or '(WARN' in piece %}
+          {% set cls = 'tag-warn' %}
+        {% endif %}
+        <span class="tag {{ cls }}">{{ piece }}</span>
+      {% endfor %}
+    {% endfor %}
+    </div>
+  {% endif %}
+{%- endmacro %}
+
+{% block content %}
+  <div class="page-head" style="display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:16px;margin:8px 0 18px">
+    <div></div>
+    <div style="text-align:center">
+      <h1 style="margin:0">Environment Guard</h1>
+      <div class="muted">Prediction (read-only) from recent sensor averages</div>
+    </div>
+    <div class="controls" style="justify-self:end; display:flex; gap:8px; align-items:center;">
+      <button class="btn" id="btnRefresh" type="button">Refresh now</button>
+      <span class="muted" id="lastUpdated" title="Last time data was fetched"></span>
+    </div>
+  </div>
+
+  <!-- Threshold controls -->
+  <section class="box" style="margin-bottom:14px">
+    <form class="filter" method="get">
+      <div class="field">
+        <label class="muted">Temp WARN (°C)</label>
+        <input name="tw" value="{{ thresholds.temp_warn }}">
+      </div>
+      <div class="field">
+        <label class="muted">Temp FAULT (°C)</label>
+        <input name="tf" value="{{ thresholds.temp_fault }}">
+      </div>
+      <div class="field">
+        <label class="muted">Humid WARN (%)</label>
+        <input name="hw" value="{{ thresholds.humid_warn }}">
+      </div>
+      <div class="field">
+        <label class="muted">Humid FAULT (%)</label>
+        <input name="hf" value="{{ thresholds.humid_fault }}">
+      </div>
+      <div class="field">
+        <label class="muted">Pressure low FAULT (hPa)</label>
+        <input name="pl" value="{{ thresholds.press_low_fault }}">
+      </div>
+      <div class="field">
+        <label class="muted">Window (mins)</label>
+        <input name="mins" value="{{ window_mins }}">
+      </div>
+      <div class="field" style="align-self:end">
+        <button class="btn btn--accent" type="submit">Update</button>
+      </div>
+    </form>
+    <div class="muted" style="margin-top:6px">
+      Sorted by severity: <strong>FAULT</strong> → <strong>WARN</strong> → <strong>OK</strong>.
+    </div>
+  </section>
+
+  <!-- Predictions table -->
+  <section class="box">
+    <table role="grid" data-report-url-template="/admin/rooms/__CODE__/report">
+      <thead>
+        <tr>
+          <th style="width:10%">Room</th>
+          <th style="width:12%">Severity</th>
+          <th>Reason</th>
+          <th style="width:12%">Avg Temp (°C)</th>
+          <th style="width:12%">Avg Humid (%)</th>
+          <th style="width:12%">Avg Press (hPa)</th>
+          <th style="width:10%">Avg Samples</th>
+          <th style="width:16%">Latest</th>
+          <th style="width:12%">Report</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if rows and rows|length %}
+          {% for r in rows %}
+          {% set ta = r.stats.get('temp_avg') %}
+          {% set ha = r.stats.get('hum_avg') %}
+          {% set pa = r.stats.get('press_avg') %}
+          <tr class="sev-{{ r.severity }}" data-room="{{ r.room.code }}">
+            <td><strong>{{ r.room.code }}</strong></td>
+            <td><span class="chip" data-col="sev">{{ r.severity }}</span></td>
+            <td><span data-col="reason">{{ pretty_reasons(r.reason) }}</span></td>
+            <td><span data-col="ta">{{ '%.1f'|format(ta) if ta is not none else '-' }}</span></td>
+            <td><span data-col="ha">{{ '%.0f'|format(ha) if ha is not none else '-' }}</span></td>
+            <td><span data-col="pa">{{ '%.0f'|format(pa) if pa is not none else '-' }}</span></td>
+            <td><span data-col="n">{{ r.stats.get('n', 0) }}</span></td>
+            <td>
+                {% if r.latest_iso %}
+                <span class="js-localtime" data-dt="{{ r.latest_iso }}" data-col="latest"></span>
+                {% else %}
+                <span class="muted" data-col="latest">—</span>
+                {% endif %}
+            </td>
+            <td data-col="report"><span class="muted">loading...</span></td>
+            </tr>
+
+          {% endfor %}
+        {% else %}
+          <tr><td colspan="8" class="muted">No recent telemetry found in the selected window.</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </section>
+
+  <p class="muted" style="margin-top:10px">
+    This page is <strong>predictive only</strong>. It does <em>not</em> change room states.
+  </p>
+
+<script>
+  (function(){
+    const DT_OPTS = {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+      hour12: false
+    };
+
+    function formatLocal(iso){
+      if (!iso) return '';
+      const s = /Z$/i.test(iso) ? iso : (iso + 'Z');
+      const d = new Date(s);
+      return isNaN(d) ? '' : d.toLocaleString(undefined, DT_OPTS);
+    }
+
+    document.querySelectorAll('.js-localtime').forEach(el=>{
+      const iso = el.getAttribute('data-dt') || '';
+      const txt = formatLocal(iso);
+      el.textContent = txt || '—';
+      if (txt) {
+        const s = /Z$/i.test(iso) ? iso : (iso + 'Z');
+        el.title = new Date(s).toString();
+      }
+    });
+
+    function renderReasons(container, raw){
+      const blocks = raw ? raw.split(' | ') : [];
+      const wrap = document.createElement('div');
+      wrap.className = 'reasons';
+      for (const b of blocks){
+        const parts = b.split('; ');
+        for (const p of parts){
+          const span = document.createElement('span');
+          let cls = 'tag tag-ok';
+          if (p.includes('FAULT')) cls = 'tag tag-fault';
+          else if (p.includes('WARN')) cls = 'tag tag-warn';
+          span.className = cls;
+          span.textContent = p;
+          wrap.appendChild(span);
+        }
+      }
+      if (!blocks.length) {
+        const m = document.createElement('span');
+        m.className = 'muted';
+        m.textContent = '—';
+        container.replaceChildren(m);
+      } else {
+        container.replaceChildren(wrap);
+      }
+    }
+
+    async function refreshNow(){
+      const btn = document.getElementById('btnRefresh');
+      const stamp = document.getElementById('lastUpdated');
+      try{
+        if (btn){ btn.disabled = true; btn.textContent = 'Refreshing…'; }
+        const base = "{{ url_for('admin.env_guard_data') }}" + window.location.search;
+        const url  = base + (base.includes('?') ? '&' : '?') + '_=' + Date.now();
+        const res  = await fetch(url, { headers: { "Accept": "application/json" }, cache: "no-store" });
+        if(!res.ok) throw new Error('fetch failed');
+        const { rows } = await res.json();
+
+        const table = document.querySelector('table[role="grid"]');
+        const tmpl  = table?.getAttribute('data-report-url-template') || '';
+
+        for (const r of rows){
+          const tr = document.querySelector(`tr[data-room="${r.code}"]`);
+          if (!tr) continue;
+
+          tr.className = `sev-${r.severity}`;
+          const sevEl = tr.querySelector('[data-col="sev"]');
+          if (sevEl) sevEl.textContent = r.severity;
+
+          const reasonEl = tr.querySelector('[data-col="reason"]');
+          if (reasonEl) renderReasons(reasonEl, r.reason || '');
+
+          const ta = tr.querySelector('[data-col="ta"]');
+          const ha = tr.querySelector('[data-col="ha"]');
+          const pa = tr.querySelector('[data-col="pa"]');
+          if (ta) ta.textContent = r.temp_avg!=null ? r.temp_avg.toFixed(1) : '–';
+          if (ha) ha.textContent = r.hum_avg!=null ? r.hum_avg.toFixed(0) : '–';
+          if (pa) pa.textContent = r.press_avg!=null ? r.press_avg.toFixed(0) : '–';
+          const n = tr.querySelector('[data-col="n"]');
+          if (n) n.textContent = (r.n ?? 0);
+
+          const latestEl = tr.querySelector('[data-col="latest"]');
+          if (latestEl){
+            const iso = r.latest_at || '';
+            if (iso){
+              latestEl.textContent = formatLocal(iso);
+              const z = /Z$/i.test(iso) ? iso : (iso + 'Z');
+              latestEl.title = new Date(z).toString();
+              latestEl.classList.remove('muted');
+              latestEl.setAttribute('data-dt', iso);
+            } else {
+              latestEl.textContent = '—';
+              latestEl.title = '';
+              latestEl.classList.add('muted');
+              latestEl.removeAttribute('data-dt');
+            }
+          }
+          const reportCell = tr.querySelector('[data-col="report"]');
+          if (reportCell) {
+            if ((r.n ?? 0) > 0 && tmpl) {
+              const href = tmpl.replace('__CODE__', encodeURIComponent(r.code));
+              reportCell.innerHTML = `<a class="btn btn--accent" href="${href}">Open</a>`;
+            } else {
+              reportCell.innerHTML = `<span class="muted">—</span>`;
+            }
+          }
+        }
+        if (stamp){
+          const nowTxt = new Date().toLocaleString(undefined, DT_OPTS);
+          stamp.textContent = `Last updated: ${nowTxt}`;
+          stamp.title = new Date().toString();
+        }
+      } catch(e){
+        if (stamp) { stamp.textContent = 'Last update failed'; }
+      } finally {
+        if (btn){ btn.disabled = false; btn.textContent = 'Refresh now'; }
+      }
+    }
+
+    document.getElementById('btnRefresh')?.addEventListener('click', refreshNow);
+    setInterval(refreshNow, 5000);
+  })();
+</script>
+{% endblock %}

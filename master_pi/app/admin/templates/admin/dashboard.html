@@ -1,0 +1,170 @@
+{% extends "base_web.html" %}
+{% block title %}Admin Dashboard{% endblock %}
+
+{% block head %}
+<style>
+  .muted{ color:var(--muted, #98a2b3) }
+  .tiles{
+    display:grid; gap:16px;
+    grid-template-columns:repeat(3, minmax(0,1fr));
+  }
+  @media (max-width: 960px){ .tiles{grid-template-columns:1fr 1fr} }
+  @media (max-width: 640px){ .tiles{grid-template-columns:1fr} }
+
+  .tile{
+    position:relative; overflow:hidden;
+    background: linear-gradient(180deg, rgba(12,15,21,.95), rgba(11,14,20,.95));
+    border:1px solid rgba(255,255,255,.08);
+    border-radius:16px; padding:18px;
+    color:inherit; text-decoration:none; display:block;
+    transition: transform .12s ease, border-color .2s ease, box-shadow .2s ease;
+  }
+  .tile:hover{
+    transform: translateY(-2px);
+    border-color: rgba(255,255,255,.15);
+    box-shadow: 0 14px 30px rgba(0,0,0,.35);
+  }
+
+  .tile::after{
+    content:""; position:absolute; inset:auto -20% -40% auto; width:220px; height:220px;
+    background: radial-gradient(closest-side, rgba(90,165,255,.15), transparent 70%);
+    filter: blur(10px);
+    transform: translate(40px, 30px);
+    pointer-events:none;
+  }
+  .tile:nth-child(1)::after{ background: radial-gradient(closest-side, rgba(34,197,94,.18), transparent 70%) }
+  .tile:nth-child(2)::after{ background: radial-gradient(closest-side, rgba(59,130,246,.18), transparent 70%) }
+  .tile:nth-child(3)::after{ background: radial-gradient(closest-side, rgba(245,158,11,.18), transparent 70%) }
+
+  .name{ font-size:.95rem; color:var(--muted, #98a2b3); margin-bottom:4px }
+  .val{ font-size:2.2rem; font-weight:800; letter-spacing:.3px; margin:2px 0 6px }
+  .badge{
+    display:inline-flex; align-items:center; gap:6px;
+    padding:6px 10px; border-radius:999px; font-size:.85rem; font-weight:700;
+    border:1px solid rgba(255,255,255,.12); color:#dbeafe; background:rgba(96,165,250,.10);
+    text-decoration:none;
+  }
+
+  .tile .ico{
+    position:absolute; right:12px; top:12px;
+    width:34px; height:34px; border-radius:10px; display:grid; place-items:center;
+    border:1px solid rgba(255,255,255,.08);
+    background: rgba(255,255,255,.04);
+    font-size:18px; line-height:1;
+  }
+
+  .box{
+    background:#0c0f15; border:1px solid rgba(255,255,255,.08);
+    border-radius:16px; padding:16px;
+  }
+  table{
+    width:100%; border-collapse: collapse; font-size:.95rem;
+  }
+  thead th{
+    text-align:left; font-weight:700; color:var(--muted, #98a2b3);
+    padding:10px 8px; border-bottom:1px solid rgba(255,255,255,.08);
+  }
+  tbody td{
+    padding:10px 8px; border-top:1px solid rgba(255,255,255,.06);
+    vertical-align:top;
+  }
+  tbody tr:hover td{
+    background: rgba(255,255,255,.02);
+  }
+  .mono{ font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size:.93em }
+
+  /* subtle channel pill */
+  .pill{ display:inline-block; padding:4px 8px; border-radius:999px; font-weight:700; font-size:.8rem;
+         background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.10) }
+</style>
+{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>Dashboard</h1>
+      <div class="muted">Control center</div>
+    </div>
+  </div>
+
+  <section class="tiles" aria-label="Quick stats">
+    <a class="tile" href="{{ url_for('admin.users') }}">
+      <div class="ico" aria-hidden="true">👥</div>
+      <div class="name">Users</div>
+      <div class="val">{{ counts.users }}</div>
+      <div class="badge">{{ counts.staff }} staff</div>
+    </a>
+
+    <a class="tile" href="{{ url_for('admin.rooms') }}">
+      <div class="ico" aria-hidden="true">🏢</div>
+      <div class="name">Rooms</div>
+      <div class="val">{{ counts.rooms }}</div>
+      <div class="badge">{{ counts.faults }} faults</div>
+    </a>
+
+    <a class="tile" href="{{ url_for('admin.logs') }}">
+      <div class="ico" aria-hidden="true">🗓️</div>
+      <div class="name">Bookings</div>
+      <div class="val">{{ counts.bookings }}</div>
+      <div class="badge">latest activity</div>
+    </a>
+  </section>
+
+  <div style="height:12px"></div>
+
+  <section class="box" aria-label="Recent messages">
+    <div class="name" style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px">
+      <span>Recent messages</span>
+      <span class="muted" style="font-size:.9rem">
+        <strong>
+          {% if last_tel %}
+          <span class="js-localtime" data-dt="{{ last_tel.isoformat() }}Z"></span>
+          {% else %}—{% endif %}
+        </strong>
+        <a class="badge" href="{{ url_for('admin.logs') }}">View all logs</a>
+      </span>
+
+    </div>
+
+    <table role="grid">
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Channel</th>
+          <th>Topic</th>
+          <th>From -> To</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in recent_logs %}
+          <tr>
+            <td>{{ m.ts }}</td>
+            <td><span class="pill">{{ m.channel|lower }}</span></td>
+            <td class="mono">{{ m.topic_or_cmd }}</td>
+            <td>{{ m.src }} -> {{ m.dst }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="4" class="muted">No messages.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <script>
+(function(){
+  function toLocal(el){
+    const iso = el.getAttribute('data-dt');
+    if(!iso) return;
+    const d = new Date(iso);
+    if (isNaN(d)) return;
+    const opts = {
+      year:'numeric', month:'short', day:'2-digit',
+      hour:'2-digit', minute:'2-digit', second:'2-digit'
+    };
+    el.textContent = d.toLocaleString(undefined, opts);
+    el.title = d.toString();
+  }
+  document.querySelectorAll('.js-localtime').forEach(toLocal);
+})();
+</script>
+
+{% endblock %}

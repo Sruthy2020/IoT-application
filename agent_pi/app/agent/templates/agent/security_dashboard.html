@@ -1,0 +1,190 @@
+{% extends "base_agent.html" %}
+{% block title %}Security Dashboard · Portal{% endblock %}
+
+{% block head %}
+<style>
+  .page-head{display:grid; grid-template-columns:1fr auto 1fr; gap:16px; align-items:end; margin:10px 0 18px}
+  .page-head .title{grid-column:2; text-align:center}
+
+  .toolbar{
+    display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:space-between;
+    margin: 0 0 12px;
+  }
+  .toolbar .controls{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+
+  .status-inline{display:inline-flex; align-items:center; gap:8px; flex-wrap:nowrap}
+
+  .input{
+    background:#0c0f15; border:1px solid var(--border); border-radius:12px; padding:10px 12px; color:var(--text);
+    outline:none; box-shadow:var(--inset);
+  }
+  .input:focus{outline:2px solid color-mix(in oklab, var(--accent) 40%, #fff 0%); outline-offset:2px}
+
+  .chip{
+    display:inline-flex; align-items:center; gap:8px; padding:6px 10px; border-radius:999px;
+    border:1px solid rgba(255,255,255,.12); font-size:.9rem; color:#e8eef6; background:rgba(255,255,255,.03)
+  }
+  .dot{width:8px; height:8px; border-radius:50%}
+  .dot-ok{ background:#16a34a }   /* green */
+  .dot-use{ background:#2563eb }  /* blue */
+  .dot-warn{ background:#f59e0b } /* amber */
+  .dot-bad{ background:#ef4444 }  /* red */
+
+  .btn{
+    appearance:none; border:1px solid var(--border); cursor:pointer; font-weight:800;
+    background:var(--accent); color:#fff; padding:10px 14px; border-radius:12px; letter-spacing:.2px;
+    transition: transform .06s ease, filter .2s ease, border-color .2s ease;
+  }
+  .btn:hover{filter:brightness(1.06); border-color:rgba(255,255,255,.18)}
+  .btn:active{transform:translateY(1px)}
+  .btn.secondary{background:#0b0f16; color:var(--text); border-color:rgba(255,255,255,.12)}
+  .btn.secondary:hover{filter:brightness(1.05); border-color:rgba(255,255,255,.2)}
+
+  .icon-btn{padding:8px; border-radius:10px; line-height:0; display:inline-flex; align-items:center; justify-content:center}
+  .icon-btn svg{width:16px; height:16px; display:block}
+
+  .tbl thead th{background:rgba(255,255,255,.02)}
+  .tbl tbody tr{transition: background .15s ease, transform .06s ease}
+  .tbl tbody tr:hover{background:rgba(255,255,255,.03)}
+  .tbl td strong{letter-spacing:.2px}
+
+  .badge{
+    display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px;
+    font-size:.85rem; border:1px solid rgba(255,255,255,.12);
+  }
+  .bd-available{ background: rgba(255,255,255,.05); color:#e6ebf4 }
+  .bd-inuse    { background: color-mix(in oklab, var(--accent) 18%, transparent); color:#ffe2e2; border-color: color-mix(in oklab, var(--accent) 35%, transparent) }
+  .bd-maint    { background: rgba(255,255,255,.06); color:#e6ebf4 }
+  .bd-fault    { background: rgba(239,68,68,.10); color:#fecaca }
+
+  @media (max-width:760px){
+    .toolbar{flex-direction:column; align-items:stretch}
+    .toolbar .controls{justify-content:space-between}
+  }
+
+  @media (max-width:640px){
+    table[role="grid"] thead{display:none}
+    table[role="grid"] tr{display:block; border:1px solid var(--border); border-radius:12px; margin-bottom:10px; overflow:hidden}
+    table[role="grid"] td{display:grid; grid-template-columns:10ch 1fr; gap:8px}
+    table[role="grid"] td::before{content: attr(data-label); color:var(--muted); font-weight:700}
+    td[data-label="Update"]{padding-top:8px}
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div></div>
+    <div class="title">
+      <h1 style="margin:0">Room Access & Status Control</h1>
+      <div class="muted">Monitor rooms and update their status in real-time.</div>
+    </div>
+  </div>
+
+  <section class="box">
+    <div class="toolbar">
+      <div class="legend" aria-label="Status legend" style="display:flex; gap:8px; flex-wrap:wrap">
+        <span class="chip"><span class="dot dot-ok"></span> Available</span>
+        <span class="chip"><span class="dot dot-use"></span> In use</span>
+        <span class="chip"><span class="dot dot-warn"></span> Maintenance</span>
+        <span class="chip"><span class="dot dot-bad"></span> Fault</span>
+      </div>
+      <div class="controls">
+        <div class="status-inline">
+          <select id="statusFilter" class="input" aria-label="Filter by status">
+            <option value="">All statuses</option>
+            <option value="AVAILABLE">Available</option>
+            <option value="IN_USE">In use</option>
+            <option value="MAINTENANCE">Maintenance</option>
+            <option value="FAULT">Fault</option>
+          </select>
+          <button class="btn secondary icon-btn" type="button" id="refreshBtn" aria-label="Refresh" title="Refresh">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+              <path d="M21 3v6h-6"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <table class="tbl" role="grid" id="roomsTable">
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th>Name</th>
+          <th>Capacity</th>
+          <th>Status</th>
+          <th style="text-align:right">Update</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rooms %}
+        {% set badge_cls =
+            'bd-available' if r.status=='AVAILABLE' else
+            ('bd-inuse' if r.status=='IN_USE' else
+            ('bd-maint' if r.status=='MAINTENANCE' else 'bd-fault')) %}
+        <tr data-status="{{ r.status }}">
+          <td data-label="Code"><strong style="font-variant-numeric:tabular-nums">{{ r.code }}</strong></td>
+          <td data-label="Name">{{ r.name }}</td>
+          <td data-label="Capacity">{{ r.capacity }}</td>
+          <td data-label="Status"><span class="badge {{ badge_cls }}">{{ r.status.replace('_',' ') }}</span></td>
+          <td data-label="Update" style="text-align:right">
+            <form method="post" action="{{ url_for('agent.ui_set_room_status') }}" style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap">
+              <input type="hidden" name="room_code" value="{{ r.code }}">
+              <select name="status" aria-label="Set status for {{ r.code }}" class="input" style="padding:8px 10px">
+                {% for s in ['AVAILABLE','IN_USE','MAINTENANCE','FAULT'] %}
+                  <option value="{{ s }}" {{ 'selected' if r.status==s else '' }}>{{ s.replace('_',' ') }}</option>
+                {% endfor %}
+              </select>
+              <button class="btn" type="submit">Apply</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="muted" style="text-align:center">No rooms.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function(){
+    const statusSelect = document.getElementById('statusFilter');
+    const refreshBtn = document.getElementById('refreshBtn');
+    const rows = Array.from(document.querySelectorAll('#roomsTable tbody tr'));
+
+    function applyStatusFilter(){
+      const stat = (statusSelect.value || '').trim();
+      let any = false;
+
+      rows.forEach(tr => {
+        const show = !stat || tr.dataset.status === stat;
+        tr.style.display = show ? '' : 'none';
+        any = any || show;
+      });
+
+      const tbody = document.querySelector('#roomsTable tbody');
+      let empty = tbody.querySelector('[data-empty]');
+      if(!any){
+        if(!empty){
+          empty = document.createElement('tr');
+          empty.setAttribute('data-empty','');
+          empty.innerHTML = '<td colspan="5" class="muted" style="text-align:center">No matching rooms.</td>';
+          tbody.appendChild(empty);
+        }
+      }else if(empty){
+        empty.remove();
+      }
+    }
+
+    statusSelect?.addEventListener('change', applyStatusFilter);
+    refreshBtn?.addEventListener('click', () => location.reload());
+
+    applyStatusFilter();
+  })();
+</script>
+{% endblock %}

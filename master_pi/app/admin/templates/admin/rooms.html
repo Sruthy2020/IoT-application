@@ -1,0 +1,209 @@
+{% extends "base_web.html" %}
+{% block title %}Rooms{% endblock %}
+
+{% block head %}
+<style>
+  :root{
+    --ok:#16a34a; --ok-soft:#16a34a20;
+    --use:#2563eb; --use-soft:#2563eb1e;
+    --maint:#f59e0b; --maint-soft:#f59e0b20;
+    --fault:#ef4444; --fault-soft:#ef444420;
+  }
+
+  .muted{color:var(--muted)}
+  .box{background:#0c0f15;border:1px solid var(--border);border-radius:16px;padding:16px}
+
+  .page-head{
+    display:grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items:end;
+    gap:16px;
+    margin:8px 0 18px;
+  }
+  .page-head > :first-child{
+    grid-column: 2;
+    text-align:center;
+  }
+  .page-head .controls{
+    grid-column: 3;
+    justify-self:end;
+  }
+
+  .btn{appearance:none;border:1px solid var(--border);border-radius:12px;padding:10px 14px;font-weight:800;background:#151925;color:#fff;cursor:pointer}
+  .btn:hover{filter:brightness(1.05)}
+  .btn--accent{background:#4d0409;border-color:#5f0a10}
+  .btn--danger{background:#6d0b12}
+
+  table{width:100%;border-collapse:collapse}
+  thead th{padding:10px 8px;text-align:left;color:var(--muted);border-bottom:1px solid var(--border);font-weight:700}
+  tbody td{padding:10px 8px;border-top:1px solid rgba(255,255,255,.06);vertical-align:middle}
+  tbody tr:hover td{background:rgba(255,255,255,.02)}
+  .row-actions{display:inline-flex;gap:8px;align-items:center}
+
+  select{
+    background:#0c0f15;color:var(--text);border:1px solid var(--border);
+    border-radius:10px;padding:8px 10px
+  }
+  .badge{display:inline-block;padding:4px 8px;border-radius:999px;border:1px solid var(--border);font-size:.8rem;margin-left:8px;opacity:.9}
+
+  .chip{font-size:.85rem;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.14);opacity:.95}
+  .st-AVAILABLE .chip{background:var(--ok-soft); color:#bbf7d0}
+  .st-IN_USE .chip{background:var(--use-soft); color:#c7d2fe}
+  .st-MAINTENANCE .chip{background:var(--maint-soft); color:#fde68a}
+  .st-FAULT .chip{background:var(--fault-soft); color:#fecaca}
+
+  .st-AVAILABLE td{background:linear-gradient(180deg, #09140d, transparent)}
+  .st-IN_USE td{background:linear-gradient(180deg, #0a152b, transparent)}
+  .st-MAINTENANCE td{background:linear-gradient(180deg, #1a1406, transparent)}
+  .st-FAULT td{background:linear-gradient(180deg, #2b0a0a, transparent)}
+
+  .legend{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 6px}
+  .legend .chip{border:1px solid rgba(255,255,255,.14)}
+
+  .modal-backdrop{
+    position:fixed;inset:0;background:rgba(0,0,0,.55);
+    display:none;align-items:center;justify-content:center;z-index:6000;
+  }
+  .modal-backdrop.is-open{display:flex}
+  .modal-card{
+    width:min(620px, 96vw);background:#0c0f15;border:1px solid var(--border);
+    border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.45);padding:18px;
+  }
+  .modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  .modal-title{margin:0}
+  .modal-close{background:transparent;border:1px solid var(--border);border-radius:10px;color:#cbd5e1;padding:8px 10px;cursor:pointer}
+
+  .form-grid{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+  .form-grid .full{grid-column:1 / -1}
+  @media (max-width:880px){.form-grid{grid-template-columns:1fr}}
+  .modal-card input, .modal-card select{
+    background:#0c0f15;color:inherit;border:1px solid var(--border);
+    border-radius:12px;padding:12px;width:100%;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>Rooms</h1>
+      <div class="muted">View or update room status</div>
+      <div class="legend">
+        <span class="chip" style="background:var(--ok-soft);color:#bbf7d0">🟢 Available</span>
+        <span class="chip" style="background:var(--use-soft);color:#c7d2fe">🔵 In Use</span>
+        <span class="chip" style="background:var(--maint-soft);color:#fde68a">🟠 Maintenance</span>
+        <span class="chip" style="background:var(--fault-soft);color:#fecaca">🔴 Fault</span>
+      </div>
+    </div>
+    <div class="controls">
+      <button type="button" class="btn btn--accent" id="btnAddRoom">Add Room</button>
+    </div>
+  </div>
+
+  <section class="box">
+    <table role="grid">
+      <thead>
+        <tr>
+          <th>Code</th><th>Name</th><th>Capacity</th><th>Status</th><th style="text-align:right">Update</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rooms %}
+        <tr class="st-{{ r.status.value }}">
+          <td><strong>{{ r.code }}</strong></td>
+          <td>{{ r.name }}</td>
+          <td>{{ r.capacity }}</td>
+          <td>
+            <span class="chip">{{ r.status.value.replace('_',' ') }}</span>
+            {% if r.status.value == 'FAULT' %}
+              <form method="post" action="{{ url_for('admin.announcements_new') }}" style="display:inline">
+                <input type="hidden" name="title" value="Room {{ r.code }} FAULT">
+                <input type="hidden" name="body" value="Room {{ r.code }} is in a FAULT state! Immediate attention required.">
+                <input type="hidden" name="audience" value="STAFF">
+                <button type="submit" class="badge" style="border-color:#6d0b12; cursor:pointer;">
+                  alert
+                </button>
+              </form>
+            {% endif %}
+          </td>
+          <td style="text-align:right">
+            <form method="post" action="{{ url_for('admin.room_set_status', code=r.code) }}" class="row-actions">
+              <select name="status" aria-label="Set status for {{ r.code }}">
+                {% for s in RoomStatus %}
+                  <option value="{{ s.value }}" {{ 'selected' if r.status==s else '' }}>{{ s.value }}</option>
+                {% endfor %}
+              </select>
+              <button class="btn btn--accent" type="submit">Apply</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="muted">No rooms.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <div id="addRoomModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="add-room-title">
+      <div class="modal-head">
+        <h2 id="add-room-title" class="modal-title">Add Room</h2>
+        <button class="modal-close" type="button" id="closeAddRoom">Close</button>
+      </div>
+
+      <form method="post" action="{{ url_for('admin.room_create') }}" class="form-grid" id="addRoomForm" novalidate>
+        <div>
+          <label for="code">Code</label>
+          <input id="code" name="code" placeholder="e.g. A204"
+                 required pattern="^[A-Za-z0-9_-]{2,10}$"
+                 title="2-10 chars (letters, numbers, _ or -)">
+        </div>
+        <div>
+          <label for="capacity">Capacity</label>
+          <input id="capacity" name="capacity" type="number" min="1" step="1" value="1" required>
+        </div>
+        <div class="full">
+          <label for="name">Name</label>
+          <input id="name" name="name" placeholder="e.g. Collaboration Studio A204" required>
+        </div>
+        <div class="full" style="display:flex;gap:8px;justify-content:flex-end">
+          <button class="btn" type="button" id="cancelAdd">Cancel</button>
+          <button class="btn btn--accent" type="submit">Create Room</button>
+        </div>
+      </form>
+
+      <p class="muted" style="margin-top:6px">
+        Tip: room <em>code</em> appears in MQTT topics so keep it short and unique.
+      </p>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      const modal = document.getElementById('addRoomModal');
+      const open  = document.getElementById('btnAddRoom');
+      const close = document.getElementById('closeAddRoom');
+      const cancel= document.getElementById('cancelAdd');
+      const form  = document.getElementById('addRoomForm');
+      const code  = document.getElementById('code');
+
+      function show(){ modal.classList.add('is-open'); modal.setAttribute('aria-hidden','false'); code.focus(); }
+      function hide(){ modal.classList.remove('is-open'); modal.setAttribute('aria-hidden','true'); form.reset(); }
+
+      open.addEventListener('click', show);
+      close.addEventListener('click', hide);
+      cancel.addEventListener('click', hide);
+      modal.addEventListener('click', e => { if(e.target === modal) hide(); });
+      document.addEventListener('keydown', e => { if(e.key === 'Escape') hide(); });
+
+      code.addEventListener('input', () => { code.value = code.value.toUpperCase(); });
+
+      form.addEventListener('submit', (e)=>{
+        if(!form.checkValidity()){
+          e.preventDefault();
+          form.reportValidity();
+        }
+      });
+    })();
+  </script>
+{% endblock %}

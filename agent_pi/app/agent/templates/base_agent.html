@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>{% block title %}Portal{% endblock %}</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+
+  <style>
+    :root{
+      --bg:#0b0b0d;
+      --panel:#141216;
+      --panel-2:#100f12;
+      --text:#f3eef5;
+      --muted:#b9acb9;
+      --accent:#86121a;       /* primary red */
+      --accent-2:#b01622;     /* brighter red */
+      --accent-3:#4d0a10;     /* deep red */
+      --accent-600:#5e0e15;   /* hover red */
+      --ring:#d11e2b;         /* focus red */
+      --border:rgba(255,255,255,.10);
+      --radius:14px;
+      --shadow:0 10px 30px rgba(0,0,0,.45);
+      --inset: inset 0 1px 0 rgba(255,255,255,.05);
+      --container:1120px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial; color:var(--text);
+        background: radial-gradient(
+            1100px 520px at 85% 0%,
+            rgba(34, 55, 103, 0.35),
+            transparent 60%
+          ),
+          radial-gradient(
+            1000px 520px at 10% 95%,
+            rgba(18, 33, 69, 0.35),
+            transparent 60%
+          ),
+          var(--bg);
+      background-attachment: fixed,fixed,fixed;
+    }
+
+    a{color:#ff8d98; text-decoration:none}
+    a:hover{text-decoration:underline}
+
+    .page{min-height:100vh; display:flex; flex-direction:column}
+    .wrap{margin:0 auto; padding:0 18px}
+
+    .site-header{
+      position:sticky; top:0; z-index:50;
+      background: linear-gradient(180deg, rgba(16,15,18,.95), rgba(20,18,22,.85));
+      border-bottom:1px solid var(--border);
+      backdrop-filter:saturate(160%) blur(6px);
+    }
+    .bar{display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px 10px}
+    .brand{display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:.2px}
+    .logo{
+      width:28px; height:28px; display:grid; place-items:center; border-radius:8px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: 0 6px 18px rgba(176,22,34,.35), var(--inset);
+      color:#fff; font-size:14px;
+    }
+    .nav-links{display:flex; gap:8px; flex-wrap:wrap}
+    .nav-links a{
+      text-decoration:none; color:#f1d9dc; font-weight:700; font-size:.95rem;
+      padding:8px 12px; border-radius:999px; border:1px solid transparent;
+    }
+    .nav-links a:hover{border-color:var(--border); background:var(--panel-2)}
+    .nav-links a[aria-current="page"]{
+      background:linear-gradient(180deg, var(--accent), var(--accent-3));
+      color:#fff; border-color:transparent; box-shadow:0 6px 18px rgba(176,22,34,.25);
+    }
+    .user-chip{display:flex; align-items:center; gap:10px; color:var(--muted)}
+    .btn-ghost{
+      appearance:none; cursor:pointer; font-weight:800; border-radius:12px;
+      background:var(--panel-2); color:#f5e9ea; border:1px solid var(--border); padding:8px 12px;
+    }
+    .btn-ghost:hover{background:var(--panel)}
+
+    .muted{color:var(--muted)}
+    .box{background:var(--panel-2); border:1px solid var(--border); border-radius:16px; padding:16px}
+    .card{
+      background: linear-gradient(180deg, var(--panel), var(--panel-2));
+      border:1px solid var(--border); border-radius:var(--radius); padding:18px;
+      box-shadow: var(--shadow); position:relative; overflow:hidden;
+    }
+    .card h3{margin:0 0 8px; font-size:1.1rem}
+    .sub{color:var(--muted); font-size:.93rem}
+
+    .btn{
+      appearance:none; border:1px solid var(--border); cursor:pointer; font-weight:800;
+      background: linear-gradient(180deg, var(--accent), var(--accent-2));
+      color:#fff; padding:10px 14px; border-radius:12px;
+      transition: transform .06s ease, filter .2s ease, border-color .2s ease; letter-spacing:.2px;
+    }
+    .btn:hover{filter:brightness(1.05)}
+    .btn:active{transform:translateY(1px)}
+    .btn.secondary{
+      background:var(--panel-2); color:var(--text); border-color:var(--border)
+    }
+
+    input, select{
+      width:100%; background:#151217; color:var(--text); border:1px solid var(--border);
+      border-radius:12px; padding:12px 14px; outline:none; box-shadow:var(--inset);
+    }
+    input:focus, select:focus{outline:2px solid var(--ring); outline-offset:2px}
+
+    table{width:100%; border-collapse:separate; border-spacing:0}
+    thead th{padding:10px 8px; text-align:left; color:var(--muted); border-bottom:1px solid var(--border); font-weight:800}
+    tbody td{padding:10px 8px; border-top:1px solid rgba(255,255,255,.06); vertical-align:top}
+    tbody tr:hover td{background:rgba(255,255,255,.02)}
+    .actions{display:flex; gap:8px; flex-wrap:wrap}
+
+    .badge{display:inline-flex; gap:6px; align-items:center; padding:4px 10px; border-radius:999px; font-size:.85rem; border:1px solid rgba(255,255,255,.12)}
+    .bd-strong{background:rgba(176,22,34,.25); color:#ffd7db}
+    .bd-mid{background:rgba(176,22,34,.18); color:#ffe3e6}
+    .bd-soft{background:rgba(176,22,34,.12); color:#fff1f2}
+
+    .flash{border-radius:12px; padding:10px 12px; font-size:.95rem; border:1px solid transparent; display:flex; gap:10px; align-items:flex-start; line-height:1.25; margin-bottom:12px}
+    .flash.ok{background:rgba(176,22,34,.12);  border-color:rgba(176,22,34,.25)}
+    .flash.warn{background:rgba(176,22,34,.18); border-color:rgba(176,22,34,.32)}
+    .flash.err{background:rgba(176,22,34,.25); border-color:rgba(176,22,34,.38)}
+
+    .page-head{display:grid; grid-template-columns:1fr auto 1fr; align-items:end; gap:16px; margin:10px 0 18px;}
+    .page-head > .title{grid-column:2; text-align:center}
+    .page-head .controls{grid-column:3; justify-self:end}
+
+    .tabs{display:inline-flex; gap:8px; background:#1b161a; border:1px solid var(--border); border-radius:999px; padding:6px}
+    .tab{background:transparent; border:none; border-radius:999px; padding:8px 12px; font-weight:800; color:#e2c7ca; text-decoration:none}
+    .tab[aria-current="page"]{background:linear-gradient(180deg, var(--accent), var(--accent-3)); color:#fff}
+
+    .site-footer{border-top:1px solid var(--border); padding:18px 0; margin-top:24px; color:var(--muted); text-align:center}
+
+    .time-slots{display:grid; grid-template-columns:repeat(auto-fill, minmax(110px, 1fr)); gap:10px; margin-top:12px}
+    .slot{padding:10px; border-radius:10px; background:#1a1518; border:1px solid var(--border); text-align:center; cursor:pointer; font-size:.9rem}
+    .slot:hover{background:#23191e}
+    .slot.selected{background:linear-gradient(180deg, var(--accent), var(--accent-2)); color:#fff; border-color:transparent}
+    .slot.disabled{opacity:.35; cursor:not-allowed}
+
+    @media (max-width:640px){
+      table[role="grid"] thead{display:none}
+      table[role="grid"] tr{display:block; border:1px solid var(--border); border-radius:12px; margin-bottom:10px; overflow:hidden}
+      table[role="grid"] td{display:grid; grid-template-columns:9ch 1fr; gap:8px}
+      table[role="grid"] td::before{content: attr(data-label); color:var(--muted); font-weight:700}
+    }
+
+    :where(a,button,[role="button"],input,select,textarea):focus-visible{
+      outline:2px solid var(--ring); outline-offset:2px; border-radius:10px;
+    }
+    @media (prefers-reduced-motion: reduce){
+      *{transition:none !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; scroll-behavior:auto}
+    }
+  </style>
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <a href="#main" class="skip" style="position:absolute;left:-9999px">Skip to content</a>
+
+  <div class="page">
+    <header class="site-header">
+      <div class="wrap bar">
+        <div class="brand">
+          <div class="logo" aria-hidden="true">◆</div>
+          <strong>Portal</strong>
+        </div>
+
+<nav class="nav-links" aria-label="Primary">
+  {% set here = request.endpoint or '' %}
+  <div class="links">
+    <a href="{{ url_for('agent.ui_dashboard') }}"
+       {% if here == 'agent.ui_dashboard' %}aria-current="page"{% endif %}>Home</a>
+    {% if session.get('role') == 'STAFF' %}
+      <a href="{{ url_for('agent.ui_security_dashboard') }}"
+         {% if here == 'agent.ui_security_dashboard' %}aria-current="page"{% endif %}>Security</a>
+    {% endif %}
+  </div>
+</nav>
+
+
+        <div class="user-chip">
+          <span>Hello, <strong>{{ user.name }}</strong></span>
+          <form method="post" action="{{ url_for('agent.ui_logout') }}">
+            <button class="btn-ghost" type="submit" aria-label="Logout"><span aria-hidden="true">⏻</span> Logout</button>
+          </form>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="wrap" style="flex:1 1 auto; margin-top:18px; margin-bottom:24px">
+      {% with msgs = get_flashed_messages(with_categories=true) %}
+        {% if msgs %}
+          {% for cat,msg in msgs %}
+            <div class="flash {{ 'ok' if cat=='success' else ('warn' if cat=='warning' else 'err') }}">
+              <div>{{ msg }}</div>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+      &copy; {{ datetime.utcnow().year }} University Systems <a href="#">Privacy</a> <a href="#">Terms</a>
+    </footer>
+  </div>
+
+  <div id="notifications-container"
+     style="position: fixed; top: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 8px;">
+  </div>
+  {% block scripts %}{% endblock %}
+
+<script>
+      async function fetchNotifications() {
+        try {
+          const res = await fetch("{{ url_for('agent.ui_notifications') }}");
+          if (!res.ok) return;
+          const data = await res.json();
+
+          data.forEach(note => {
+            // Filter based on role (optional)
+            const topic = note.topic || "";
+            const payload = typeof note.payload === "object" ? JSON.stringify(note.payload) : note.payload;
+
+            // Example: only show relevant topics
+            const role = "{{ session.get('role', '') }}";
+            if (role === "STAFF" && topic.includes("students")) return;
+            if (role === "STUDENT" && topic.includes("security")) return;
+
+            showNotification(payload);
+          });
+        } catch (err) {
+          console.error("Notification fetch failed:", err);
+        }
+      }
+
+      function showNotification(message) {
+        const div = document.createElement("div");
+        div.textContent = message;
+        div.style.background = "linear-gradient(180deg, var(--accent), var(--accent-2))";
+        div.style.color = "white";
+        div.style.padding = "12px 18px";
+        div.style.borderRadius = "12px";
+        div.style.fontWeight = "600";
+        div.style.boxShadow = "0 4px 14px rgba(0,0,0,.35)";
+        div.style.transition = "opacity 0.5s ease";
+        div.style.cursor = "pointer";
+
+        div.onclick = () => div.remove(); // allow dismissing manually
+        document.getElementById("notifications-container").appendChild(div);
+
+        setTimeout(() => {
+          div.style.opacity = "0";
+          setTimeout(() => div.remove(), 500);
+        }, 6000);
+      }
+
+      // Poll every 5 seconds
+      setInterval(fetchNotifications, 5000);
+</script>
+</body>
+</html>

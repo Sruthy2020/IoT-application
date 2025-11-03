@@ -1,0 +1,177 @@
+{% extends "base_web.html" %}
+{% block title %}Announcements{% endblock %}
+
+{% block head %}
+<style>
+  :root{
+    --accent:#4d0409; --accent-border:#5f0a10;
+  }
+  .muted{color:var(--muted)}
+
+  .page-head{
+    display:grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items:end;
+    gap:16px;
+    margin:8px 0 18px;
+  }
+  .page-head > :first-child{ grid-column:2; text-align:center }
+  .page-head .controls{ grid-column:3; justify-self:end }
+
+  .box{background:#0c0f15;border:1px solid var(--border);border-radius:16px;padding:16px}
+
+  .form{display:grid;gap:10px;margin-bottom:14px}
+  .form-row{display:grid;gap:10px;grid-template-columns:2fr 1fr}
+  @media (max-width:880px){ .form-row{grid-template-columns:1fr} }
+
+  .form input,.form textarea,.form select{
+    width:100%;background:#0c0f15;color:inherit;border:1px solid var(--border);
+    border-radius:12px;padding:12px
+  }
+
+  .btn{appearance:none;border:1px solid var(--border);border-radius:12px;padding:10px 14px;font-weight:800;background:#151925;color:#fff;cursor:pointer}
+  .btn:hover{filter:brightness(1.05)}
+  .btn--accent{background:var(--accent);border-color:var(--accent-border)}
+  .btn--danger{background:#6d0b12}
+  .btn--ghost{background:transparent}
+
+  .meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .counter{font-size:.85rem;color:var(--muted)}
+  .ok{color:#9ae6b4}
+  .warn{color:#fde68a}
+  .bad{color:#fecaca}
+
+  table{width:100%;border-collapse:collapse}
+  thead th{padding:10px 8px;text-align:left;color:var(--muted);border-bottom:1px solid var(--border)}
+  tbody td{padding:10px 8px;border-top:1px solid rgba(255,255,255,.06);vertical-align:top}
+  tbody tr:hover td{background:rgba(255,255,255,.02)}
+
+  .badge{display:inline-flex;gap:6px;align-items:center;
+    padding:4px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.12);
+    font-size:.83rem;opacity:.95}
+  .bd-all{background:rgba(148,163,184,.12); color:#e5e7eb}
+  .bd-stu{background:rgba(59,130,246,.12); color:#c7d2fe}
+  .bd-staff{background:rgba(234,179,8,.12); color:#fde68a}
+
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0 12px}
+  .input{background:#0c0f15;color:inherit;border:1px solid var(--border);border-radius:10px;padding:8px 10px}
+</style>
+{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1 style="margin:0">Announcements</h1>
+      <div class="muted">Publish campus/room notices</div>
+    </div>
+    <div class="controls"></div>
+  </div>
+
+  <section class="box" style="margin-bottom:14px">
+    <form method="post" action="{{ url_for('admin.announcements_new') }}" class="form" id="annForm" novalidate>
+      <div class="form-row">
+        <input id="title" name="title" placeholder="Title" maxlength="120" required>
+        <select name="audience" id="audience" aria-label="Audience">
+          {% set aud = request.args.get('aud') or 'ALL' %}
+          <option value="ALL" {{ 'selected' if aud=='ALL' else '' }}>All</option>
+          <option value="STUDENTS" {{ 'selected' if aud=='STUDENTS' else '' }}>Students</option>
+          <option value="STAFF" {{ 'selected' if aud=='STAFF' else '' }}>Staff</option>
+        </select>
+      </div>
+      <textarea id="body" name="body" placeholder="Announcement text" rows="4" maxlength="800" required></textarea>
+      <div class="meta">
+        <span id="tCount" class="counter">Title: 0 / 120</span>
+        <span id="bCount" class="counter">Body: 0 / 800</span>
+        <span style="flex:1"></span>
+        <button class="btn btn--accent" type="submit">Publish</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="box">
+    <div class="toolbar">
+      <input id="filter" class="input" placeholder="Filter announcements... (title/body)">
+      <span class="muted">{{ items|length }} announcement{{ '' if announcements|length==1 else 's' }}</span>
+    </div>
+    <table role="grid" id="annTable">
+      <thead><tr><th style="width:18%">When</th><th style="width:16%">Audience</th><th>Title & Body</th><th style="width:10%">Actions</th></tr></thead>
+      <tbody>
+        {% for a in items %}
+        <tr data-row>
+          <td>
+            <time data-ts="{{ a.ts|tojson|safe }}">{{ a.ts }}</time>
+          </td>
+          <td>
+            {% set aud = (a.audience or 'ALL') %}
+            <span class="badge
+              {{ 'bd-all' if aud=='ALL' else ('bd-stu' if aud=='STUDENTS' else 'bd-staff') }}">
+              {{ aud.title() if aud!='ALL' else 'All' }}
+            </span>
+          </td>
+          <td>
+            <div style="font-weight:700">{{ a.title }}</div>
+            <div class="muted" style="white-space:pre-wrap">{{ a.body }}</div>
+          </td>
+          <td>
+            <form method="post"
+                  action="{{ url_for('admin.announcements_delete', ann_id=a.id) }}"
+                  onsubmit="return confirm('Delete announcement “{{ a.title }}”?')">
+              <button class="btn btn--danger" type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="muted">No announcements.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <script>
+    (function(){
+      const t = document.getElementById('title');
+      const b = document.getElementById('body');
+      const tC = document.getElementById('tCount');
+      const bC = document.getElementById('bCount');
+      const form = document.getElementById('annForm');
+
+      function setCls(el, n, max){
+        const ratio = n/max;
+        el.classList.remove('ok','warn','bad');
+        el.classList.add(ratio < .7 ? 'ok' : (ratio < .95 ? 'warn' : 'bad'));
+      }
+      function update(){
+        tC.textContent = `Title: ${t.value.length} / ${t.maxLength}`;
+        bC.textContent = `Body: ${b.value.length} / ${b.maxLength}`;
+        setCls(tC, t.value.length, t.maxLength);
+        setCls(bC, b.value.length, b.maxLength);
+      }
+      t.addEventListener('input', update);
+      b.addEventListener('input', update);
+      update();
+
+      form.addEventListener('submit', (e)=>{
+        if(!t.value.trim() || !b.value.trim()){
+          e.preventDefault();
+          alert('Title and body are required.');
+        }
+      });
+
+      document.querySelectorAll('time[data-ts]').forEach(el=>{
+        const iso = el.getAttribute('data-ts');
+        const d = new Date(iso);
+        if(!isNaN(d)) el.textContent = d.toLocaleString();
+      });
+
+      const filter = document.getElementById('filter');
+      const rows = Array.from(document.querySelectorAll('#annTable [data-row]'));
+      filter.addEventListener('input', ()=>{
+        const q = filter.value.toLowerCase();
+        rows.forEach(r=>{
+          const txt = r.textContent.toLowerCase();
+          r.style.display = txt.includes(q) ? '' : 'none';
+        });
+      });
+    })();
+  </script>
+{% endblock %}

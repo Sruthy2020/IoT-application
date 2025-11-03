@@ -1,0 +1,195 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="refresh" content="{{ refresh_secs }}">
+
+<title>Room {{ room_code }} — Live</title>
+
+<style>
+  :root{
+    --bg:#070a12; --panel:#0f131c; --panel2:#0c1018; --text:#e8eef6; --muted:#a1adbd;
+    --ok:#16a34a; --ok-soft:#16a34a20;
+    --use:#2563eb; --use-soft:#2563eb1e;
+    --maint:#f59e0b; --maint-soft:#f59e0b20;
+    --fault:#ef4444; --fault-soft:#ef444420;
+    --radius:20px;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:system-ui, -apple-system, Segoe UI, Inter, Roboto, Arial; color:var(--text);
+    background:
+      radial-gradient(1100px 520px at 85% -10%, rgba(60,90,160,.35), transparent 60%),
+      radial-gradient(1000px 520px at -10% 110%, rgba(170,35,45,.25), transparent 60%),
+      var(--bg);
+    min-height:100svh; padding:28px; display:grid; place-items:center;
+  }
+  .wrap{width:100%; max-width:1080px}
+  .card{background:linear-gradient(180deg,var(--panel),var(--panel2)); border:1px solid rgba(255,255,255,.08);
+    border-radius:var(--radius); padding:20px; box-shadow:0 18px 50px rgba(0,0,0,.55)}
+
+  .header{display:flex; gap:16px; justify-content:space-between; align-items:center; flex-wrap:wrap;
+    background:#0b0f17; border:1px solid rgba(255,255,255,.08); border-radius:14px; padding:14px 16px; margin-bottom:14px}
+  h1{margin:0; font-size:1.6rem}
+  .muted{color:var(--muted); font-size:.95rem}
+
+  .grid{display:grid; gap:14px; grid-template-columns: repeat(3, 1fr)}
+  .tile{background:#0b0f17; border:1px solid rgba(255,255,255,.08); border-radius:14px; padding:14px}
+  .name{font-size:.92rem; color:var(--muted)}
+  .val{font-size:1.8rem; font-weight:700}
+
+  .status-banner{
+    position:relative; overflow:hidden;
+    margin-top:12px; padding:18px; border-radius:16px;
+    border:1px solid rgba(255,255,255,.12);
+    display:flex; align-items:center; gap:14px;
+  }
+  .status-emoji{ font-size:2.2rem; line-height:1; filter:drop-shadow(0 6px 18px rgba(0,0,0,.5)); }
+  .status-text{ font-size:1.35rem; font-weight:800; letter-spacing:.4px; text-transform:uppercase; }
+  .status-pill{ padding:6px 12px; border-radius:999px; border:1px solid rgba(255,255,255,.14); font-weight:700 }
+
+  .st-available{background:linear-gradient(180deg, #092012, #0b0f17)}
+  .st-available::after{
+    content:""; position:absolute; inset:-30%; background:radial-gradient(closest-side, var(--ok-soft), transparent 70%);
+    animation:pulse 3s ease-in-out infinite; filter:blur(30px);
+  }
+  @keyframes pulse{ 0%,100%{transform:scale(.95); opacity:.8} 50%{transform:scale(1.05); opacity:1} }
+
+  .st-in_use{background:linear-gradient(180deg, #0a1630, #0b0f17)}
+  .st-in_use::before{
+    content:""; position:absolute; width:180px; height:180px; right:-60px; top:-60px;
+    border-radius:50%; border:3px dashed var(--use); opacity:.35;
+  }
+  .st-in_use::after{
+    content:""; position:absolute; width:260px; height:260px; left:-90px; bottom:-90px;
+    border-radius:50%; border:3px solid var(--use-soft); opacity:.25;
+  }
+
+  .st-maintenance{
+    background:
+      repeating-linear-gradient(135deg, #2a1f06 0 12px, #3a2b0a 12px 24px),
+      linear-gradient(180deg, #1a1406, #0b0f17);
+  }
+
+  .st-fault{
+    background:linear-gradient(180deg, #2b0a0a, #0b0f17);
+    border-color:rgba(239,68,68,.35);
+  }
+
+  .legend{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px}
+  .chip{font-size:.85rem; padding:6px 10px; border-radius:999px; border:1px solid rgba(255,255,255,.14); opacity:.9}
+
+  .table{margin-top:10px; font-size:.95rem}
+
+  .next-booking {
+    display:flex; align-items:center; gap:14px;
+    background:#0b0f17; border:1px solid rgba(255,255,255,.08);
+    border-radius:12px; padding:14px; margin-top:8px;
+  }
+  .nb-card{
+    display:flex; gap:14px; align-items:center;
+    background:#0b0f17; border:1px solid rgba(255,255,255,.10);
+    border-radius:14px; padding:14px 16px; margin-top:10px;
+    box-shadow:0 6px 24px rgba(0,0,0,.28);
+  }
+  .nb-left{
+    width:44px; height:44px; border-radius:12px;
+    display:grid; place-items:center; flex:0 0 44px;
+    background:linear-gradient(180deg,#121725,#0c111b);
+    border:1px solid rgba(255,255,255,.08);
+  }
+  .nb-left .emoji{font-size:1.35rem}
+  .nb-main{display:flex; flex-direction:column; gap:6px; min-width:0}
+
+  .nb-title{
+    font-size:1.1rem; letter-spacing:.2px;
+    display:flex; align-items:center; gap:10px;
+  }
+  .nb-pills{display:flex; gap:8px; flex-wrap:wrap}
+  .nb-pill{
+    padding:6px 10px; border-radius:999px; font-size:.9rem; font-variant-numeric:tabular-nums;
+    border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.04)
+  }
+  .nb-date{color:var(--muted)}
+  .tile.table .name{margin-bottom:6px}
+
+</style>
+
+<div class="wrap card">
+  <div class="header">
+    <h1>Room <span>{{ room_code }}</span></h1>
+    <div class="muted">updates every {{ refresh_secs }}s</div>
+  </div>
+
+  <div class="grid">
+    <div class="tile">
+      <div class="name">Temperature</div>
+      <div class="val">
+        {% if env.temperature is not none %}{{ "%.1f"|format(env.temperature) }}°C{% else %}--.-°C{% endif %}
+      </div>
+    </div>
+    <div class="tile">
+      <div class="name">Humidity</div>
+      <div class="val">
+        {% if env.humidity is not none %}{{ "%.1f"|format(env.humidity) }}%{% else %}--.-%{% endif %}
+      </div>
+    </div>
+    <div class="tile">
+      <div class="name">Pressure</div>
+      <div class="val">
+        {% if env.pressure is not none %}{{ "%.1f"|format(env.pressure) }} hPa{% else %}----.- hPa{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div id="statusBanner" class="status-banner {{ status_class }}" aria-live="polite">
+    <div class="status-emoji">{{ status_emoji }}</div>
+    <div class="status-text">
+      <span class="status-pill">{{ status.replace('_',' ') }}</span>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span class="chip" style="background:rgba(34,197,94,.12)">🟢 Available</span>
+    <span class="chip" style="background:rgba(59,130,246,.12)">🔵 In Use</span>
+    <span class="chip" style="background:rgba(245,158,11,.12)">🟠 Maintenance</span>
+    <span class="chip" style="background:rgba(239,68,68,.12)">🔴 Fault</span>
+  </div>
+
+  <div class="tile table" style="margin-top:18px">
+  <div class="name">Next booking Info</div>
+
+  {% if next_booking and next_booking.start_ts %}
+    {% set s = next_booking.start_ts %}
+    {% set e = next_booking.end_ts %}
+    {% set s_date = s.split(' ')[0] if ' ' in s else s %}
+    {% set e_date = e.split(' ')[0] if e and ' ' in e else e %}
+    {% set s_time = s.split(' ')[1] if ' ' in s else '' %}
+    {% set e_time = e.split(' ')[1] if e and ' ' in e else '' %}
+
+    <div class="nb-card">
+      <div class="nb-left"><span class="emoji">📅</span></div>
+      <div class="nb-main">
+        <div class="nb-title">Booked by {{ next_booking.user_name or "User" }}</div>
+        <div class="nb-pills">
+          {% if e and s_date == e_date %}
+            <span class="nb-pill nb-date">{{ s_date }}</span>
+            <span class="nb-pill">{{ s_time }}-{{ e_time }}</span>
+          {% elif e %}
+            <span class="nb-pill">{{ s_date }} {{ s_time }}</span>
+            <span class="nb-pill">→</span>
+            <span class="nb-pill">{{ e_date }} {{ e_time }}</span>
+          {% else %}
+            <span class="nb-pill">{{ s_date }} {{ s_time }}</span>
+            <span class="nb-pill nb-date">-</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  {% else %}
+    <div class="nb-card">
+      <div class="nb-left"><span class="emoji">📅</span></div>
+      <div class="nb-main nb-date">No upcoming booking.</div>
+    </div>
+  {% endif %}
+</div>
+</div>
