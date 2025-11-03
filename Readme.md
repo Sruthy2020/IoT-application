@@ -3,8 +3,7 @@
 Trello: https://trello.com/b/fc94zyM3/piot
 
 ## Authors
-Sruthy Ramesh
-Sukhman Singh
+This project was developed collaboratively by **Sukhman Singh** and **Sruthy Ramesh**, with equal contributions across design, implementation, debugging, testing, and documentation. All original branches and commits were made by us in the official GitHub Classroom repository as part of our coursework.
 
 ## Overview
 
